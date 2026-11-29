@@ -217,8 +217,12 @@ public final class SelectionScreen extends Screen {
         for (int i = 0; i < cards.size(); i++) {
             KuButton card = cards.get(i);
             // Text is a second cue: selected and keyboard focus are not color-only states.
-            context.drawTextWithShadow(textRenderer,
-                    "候補 " + (i + 1) + (selectedIndex == i ? " ・選択中" : " ・未選択"),
+            String state = selectedIndex == i ? "選択中" : "未選択";
+            String label = "候補 " + (i + 1) + " ・" + state;
+            if (textRenderer.getWidth(label) > card.getWidth() - 34) {
+                label = (i + 1) + ": " + state;
+            }
+            context.drawTextWithShadow(textRenderer, label,
                     card.getX() + 26, card.getY() + 19, selectedIndex == i ? accent() : KuTheme.MUTED);
         }
         String status = processing ? "サーバーの確定を待っています。" : !hasOptions() ? "候補なし ・閉じて戻れます"
