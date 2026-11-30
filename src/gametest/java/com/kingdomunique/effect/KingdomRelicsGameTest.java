@@ -47,7 +47,6 @@ public final class KingdomRelicsGameTest {
         BlockPos center = context.getAbsolutePos(new BlockPos(2, 2, 2));
         setCenter(world, player.getUuid(), center);
         visitor.refreshPositionAndAngles(center, 0, 0);
-        var diplomacy = KingdomDiplomacyState.get(world);
         var zombie = context.spawnMob(EntityType.ZOMBIE, new BlockPos(2, 2, 2));
         var ally = context.spawnMob(EntityType.ZOMBIE, new BlockPos(3, 2, 2));
         ally.addCommandTag("allied_mob");
@@ -56,11 +55,13 @@ public final class KingdomRelicsGameTest {
             context.assertTrue(ContentRegistry.idsOf(ContentRegistry.Kind.RELIC).containsAll(
                     Set.of(RelicRegistry.CRYSTAL, RelicRegistry.COMPASS, RelicRegistry.GUARDIAN_EGG)),
                     "All three relics must be in the existing relic pool");
-            context.assertEquals(KingdomRelicEffects.survey(world, player), 1, "One new hostile intruder");
+            context.assertEquals(KingdomRelicEffects.survey(world, player), 2,
+                    "The hostile mob and non-allied player both trigger alerts");
             context.assertTrue(zombie.hasStatusEffect(StatusEffects.GLOWING), "Hostile intruder glows");
             context.assertFalse(ally.hasStatusEffect(StatusEffects.GLOWING), "Allied mob does not glow");
-            context.assertFalse(visitor.hasStatusEffect(StatusEffects.GLOWING), "Neutral player does not glow");
+            context.assertTrue(visitor.hasStatusEffect(StatusEffects.GLOWING), "Non-allied player glows by default");
             Warfare.setAlly(player, visitor);
+            visitor.removeStatusEffect(StatusEffects.GLOWING);
             context.assertEquals(KingdomRelicEffects.survey(world, player), 0, "No alert for an allied player");
             context.assertFalse(visitor.hasStatusEffect(StatusEffects.GLOWING), "Allied player does not glow");
             Warfare.declareWar(player, visitor);
@@ -75,7 +76,8 @@ public final class KingdomRelicsGameTest {
         } finally {
             visitor.discard();
             DiplomacyData.getOrCreate(world).declareWar(player.getUuid(), visitor.getUuid());
-            diplomacy.setRelation(player.getUuid(), visitor.getUuid(), KingdomDiplomacyState.Relation.NEUTRAL);
+            KingdomDiplomacyState.get(world).setRelation(player.getUuid(), visitor.getUuid(),
+                    KingdomDiplomacyState.Relation.NEUTRAL);
             KingdomData.getOrCreate(world).remove(player.getUuid());
             KingdomRelicEffects.survey(world, player);
         }

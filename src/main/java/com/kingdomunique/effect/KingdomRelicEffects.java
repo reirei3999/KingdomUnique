@@ -6,7 +6,6 @@ import com.kingdomunique.entity.ModEntities;
 import com.kingdomunique.kingdom.KingdomData;
 import com.kingdomunique.kingdom.KingdomManager;
 import com.kingdomunique.registry.RelicRegistry;
-import com.kingdomunique.war.KingdomDiplomacyState;
 import com.kingdomunique.war.KingdomWarTargetHelper;
 import com.kingdomunique.world.PlayerSpawnData;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -90,7 +89,8 @@ public final class KingdomRelicEffects {
         int arrivals = 0;
         Text first = null;
         for (LivingEntity intruder : world.getEntitiesByClass(LivingEntity.class, area,
-                entity -> isCrystalIntruder(world, owner, entity))) {
+                entity -> (entity instanceof ServerPlayerEntity || isHostileMob(entity))
+                        && isTerritoryEnemy(world, player, owner, entity))) {
             present.add(intruder.getUuid());
             intruder.addStatusEffect(new StatusEffectInstance(StatusEffects.GLOWING, GLOW_TICKS,
                     0, false, false, false));
@@ -107,17 +107,6 @@ public final class KingdomRelicEffects {
             player.sendMessage(message(key, first, arrivals - 1).formatted(Formatting.AQUA), false);
         }
         return arrivals;
-    }
-
-    private static boolean isCrystalIntruder(ServerWorld world, UUID owner, LivingEntity candidate) {
-        if (!KingdomManager.isInTerritory(world, owner, candidate.getPos())) {
-            return false;
-        }
-        if (candidate instanceof ServerPlayerEntity player) {
-            return player.isAlive() && !player.isCreative() && !player.isSpectator()
-                    && KingdomDiplomacyState.get(world).isAtWar(owner, player.getUuid());
-        }
-        return isHostileMob(candidate);
     }
 
     public static boolean isTerritoryEnemy(ServerWorld world, LivingEntity defender, UUID owner,
