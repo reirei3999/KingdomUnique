@@ -166,10 +166,16 @@ public final class KingdomRelicsGameTest {
 
     private static BlockPos prepareSnowyLanding(TestContext context) {
         var world = context.getWorld();
-        var column = context.getAbsolutePos(new BlockPos(2, 2, 2));
-        BlockPos surface = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, column);
+        BlockPos surface = context.getAbsolutePos(new BlockPos(2, 2, 2));
+        // 帰還先は柱の最上面なので、グリッド上の他テストの建造物が頭上に残っていても届かないよう柱を空ける。
+        int top = world.getTopY(Heightmap.Type.WORLD_SURFACE, surface.getX(), surface.getZ());
+        for (BlockPos pos = surface.up(); pos.getY() < top; pos = pos.up()) {
+            world.setBlockState(pos, Blocks.AIR.getDefaultState());
+        }
         world.setBlockState(surface.down(), Blocks.STONE.getDefaultState());
         world.setBlockState(surface, Blocks.SNOW.getDefaultState());
+        context.assertTrue(world.getTopPosition(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, surface).equals(surface),
+                "The snowy landing must be the top of its column");
         return surface;
     }
 

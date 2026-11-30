@@ -3,6 +3,7 @@ package com.kingdomunique.world;
 import com.kingdomunique.building.BuildingType;
 import com.kingdomunique.building.StructurePlacer;
 import com.kingdomunique.building.StructureRotationUtil;
+import com.kingdomunique.gametest.IsolatedArea;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
@@ -24,7 +25,7 @@ public final class VillageFixtureGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "village_fixture_well")
     public void fallbackWellBellSurvivesNeighborUpdates(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos base = new BlockPos(12000, 180, 12000);
+        BlockPos base = IsolatedArea.center(context, "village_fixture_well", 0).withY(180);
         world.getChunk(base);
         VillageBuilder.buildWell(world, base.getX(), base.getY(), base.getZ());
         BlockPos bell = base.up(3);
@@ -46,11 +47,12 @@ public final class VillageFixtureGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "village_fixture_lanterns")
     public void porchAndMarketLanternsHaveSupportedHeadroomInEveryFacing(TestContext context) {
         ServerWorld world = context.getWorld();
+        BlockPos area = IsolatedArea.center(context, "village_fixture_lanterns", 0).withY(180);
         Direction[] facings = {Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST};
         BuildingType[] types = {BuildingType.TOWN_HALL, BuildingType.MARKET};
         for (int i = 0; i < types.length; i++) {
             for (int j = 0; j < facings.length; j++) {
-                BlockPos origin = new BlockPos(12128 + i * 64, 180, 12000 + j * 64);
+                BlockPos origin = area.add(i * 64, 0, j * 64);
                 StructurePlacer.place(world, origin, types[i], facings[j]);
             }
         }
@@ -59,7 +61,7 @@ public final class VillageFixtureGameTest {
                 for (int j = 0; j < facings.length; j++) {
                     BuildingType type = types[i];
                     Direction facing = facings[j];
-                    BlockPos origin = new BlockPos(12128 + i * 64, 180, 12000 + j * 64);
+                    BlockPos origin = area.add(i * 64, 0, j * 64);
                     BlockBox box = StructureRotationUtil.computeBoundingBox(origin, type, facing);
                     int count = 0;
                     for (BlockPos pos : BlockPos.iterate(box.getMinX(), box.getMinY(), box.getMinZ(),
@@ -94,14 +96,15 @@ public final class VillageFixtureGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "palace_access")
     public void palaceTerracesAndTowerLandingsAreReachableInEveryFacing(TestContext context) {
         ServerWorld world = context.getWorld();
+        BlockPos area = IsolatedArea.center(context, "palace_access", 0).withY(180);
         Direction[] facings = {Direction.SOUTH, Direction.WEST, Direction.NORTH, Direction.EAST};
         for (int i = 0; i < facings.length; i++) {
-            StructurePlacer.place(world, new BlockPos(12512, 180, 12000 + i * 64),
+            StructurePlacer.place(world, area.add(0, 0, i * 64),
                     BuildingType.ROYAL_PALACE, facings[i]);
         }
         context.waitAndRun(30, () -> {
             for (int i = 0; i < facings.length; i++) {
-                BlockPos origin = new BlockPos(12512, 180, 12000 + i * 64);
+                BlockPos origin = area.add(0, 0, i * 64);
                 Direction facing = facings[i];
                 BlockBox box = StructureRotationUtil.computeBoundingBox(origin, BuildingType.ROYAL_PALACE, facing);
                 int ladders = 0;
@@ -137,12 +140,12 @@ public final class VillageFixtureGameTest {
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "village_roads_flat")
     public void villageRoadsConnectActualEntrancesToWellPlaza(TestContext context) {
-        checkVillageRoads(context, new BlockPos(13064, 180, 13064), false);
+        checkVillageRoads(context, IsolatedArea.center(context, "village_roads_flat", 0).withY(180), false);
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "village_roads_stepped")
     public void villageRoadsConnectAcrossOneBlockTerraces(TestContext context) {
-        checkVillageRoads(context, new BlockPos(13320, 180, 13064), true);
+        checkVillageRoads(context, IsolatedArea.center(context, "village_roads_stepped", 0).withY(180), true);
     }
 
     private static void checkVillageRoads(TestContext context, BlockPos center, boolean stepped) {

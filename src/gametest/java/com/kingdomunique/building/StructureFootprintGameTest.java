@@ -1,5 +1,6 @@
 package com.kingdomunique.building;
 
+import com.kingdomunique.gametest.IsolatedArea;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -25,7 +26,7 @@ public final class StructureFootprintGameTest {
             for (int j = 0; j < FACINGS.length; j++) {
                 BuildingType type = types[i];
                 Direction facing = FACINGS[j];
-                BlockPos origin = context.getAbsolutePos(new BlockPos(i * 32, 100, 1000 + j * 32));
+                BlockPos origin = IsolatedArea.center(context, "structure_footprint_fixtures", 100).add(i * 32, 0, j * 32);
                 StructurePlacer.place(world, origin, type, facing);
                 if (type == BuildingType.BLACKSMITH) {
                     stableFixture(context, origin, type, facing, new BlockPos(3, 2, 6), Blocks.LANTERN);
@@ -73,7 +74,7 @@ public final class StructureFootprintGameTest {
         var owner = java.util.UUID.randomUUID();
         for (int j = 0; j < FACINGS.length; j++) {
             Direction facing = FACINGS[j];
-            BlockPos origin = context.getAbsolutePos(new BlockPos(j * 48, 100, 2000));
+            BlockPos origin = IsolatedArea.center(context, "structure_footprint_walls", 100).add(j * 48, 0, 0);
             BlockBox box = StructureRotationUtil.computeBoundingBox(origin, BuildingType.WALL, facing);
             world.getChunk(origin.getX() >> 4, origin.getZ() >> 4);
             var state = KingdomBuildingState.get(world);
@@ -108,7 +109,7 @@ public final class StructureFootprintGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "structure_footprint_playtest")
     public void foundationsReachDeepGroundAndStopAtWorldBottom(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos origin = context.getAbsolutePos(new BlockPos(0, 40, 3000));
+        BlockPos origin = IsolatedArea.center(context, "structure_footprint_modes", 40);
         for (int mode = 0; mode < 3; mode++) {
             BlockPos base = origin.east(mode * 32);
             world.getChunk(base.getX() >> 4, base.getZ() >> 4);

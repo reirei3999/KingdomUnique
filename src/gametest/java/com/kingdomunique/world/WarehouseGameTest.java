@@ -1,5 +1,6 @@
 package com.kingdomunique.world;
 
+import com.kingdomunique.gametest.IsolatedArea;
 import com.kingdomunique.building.BuildingType;
 import com.kingdomunique.building.KingdomBuildingState;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
@@ -20,7 +21,7 @@ public final class WarehouseGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "warehouse")
     public void starterVillageIncludesAKingdomWarehouse(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos center = context.getAbsolutePos(new BlockPos(2040, 70, 2040));
+        BlockPos center = IsolatedArea.center(context, "warehouse", 70);
         for (int x = -40; x <= 40; x++) {
             for (int z = -40; z <= 40; z++) {
                 world.setBlockState(center.add(x, 0, z), Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
