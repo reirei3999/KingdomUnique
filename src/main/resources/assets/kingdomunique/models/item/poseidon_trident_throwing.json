@@ -1,0 +1,18 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "kingdomunique:item/poseidon_trident"
+  },
+  "display": {
+    "firstperson_righthand": {
+      "rotation": [60, -13.5, 15.6],
+      "translation": [1.8, 2, -7.4],
+      "scale": [0.55, 0.55, 0.55]
+    },
+    "firstperson_lefthand": {
+      "rotation": [60, 13.5, -15.6],
+      "translation": [1.8, 2, -7.4],
+      "scale": [0.55, 0.55, 0.55]
+    }
+  }
+}
