@@ -10,7 +10,9 @@ import com.kingdomunique.kingdom.KingdomData;
 import com.kingdomunique.kingdom.KingdomManager;
 import com.kingdomunique.registry.ContentRegistry;
 import com.kingdomunique.registry.RelicRegistry;
+import com.kingdomunique.war.DiplomacyData;
 import com.kingdomunique.war.KingdomDiplomacyState;
+import com.kingdomunique.war.Warfare;
 import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
@@ -45,22 +47,26 @@ public final class KingdomRelicsGameTest {
         BlockPos center = context.getAbsolutePos(new BlockPos(2, 2, 2));
         setCenter(world, player.getUuid(), center);
         visitor.refreshPositionAndAngles(center, 0, 0);
-        var diplomacy = KingdomDiplomacyState.get(world);
         var zombie = context.spawnMob(EntityType.ZOMBIE, new BlockPos(2, 2, 2));
         var ally = context.spawnMob(EntityType.ZOMBIE, new BlockPos(3, 2, 2));
         ally.addCommandTag("allied_mob");
         try {
+            world.onPlayerConnected(visitor);
             context.assertTrue(ContentRegistry.idsOf(ContentRegistry.Kind.RELIC).containsAll(
                     Set.of(RelicRegistry.CRYSTAL, RelicRegistry.COMPASS, RelicRegistry.GUARDIAN_EGG)),
                     "All three relics must be in the existing relic pool");
-            context.assertFalse(KingdomRelicEffects.isTerritoryEnemy(world, player, player.getUuid(), visitor),
-                    "Neutral players must not be treated as intruders");
-            diplomacy.setRelation(player.getUuid(), visitor.getUuid(), KingdomDiplomacyState.Relation.WAR);
-            context.assertTrue(KingdomRelicEffects.isTerritoryEnemy(world, player, player.getUuid(), visitor),
-                    "War enemies are intruders within the territory");
-            context.assertEquals(KingdomRelicEffects.survey(world, player), 1, "One new hostile intruder");
+            context.assertEquals(KingdomRelicEffects.survey(world, player), 2,
+                    "The hostile mob and non-allied player both trigger alerts");
             context.assertTrue(zombie.hasStatusEffect(StatusEffects.GLOWING), "Hostile intruder glows");
             context.assertFalse(ally.hasStatusEffect(StatusEffects.GLOWING), "Allied mob does not glow");
+            context.assertTrue(visitor.hasStatusEffect(StatusEffects.GLOWING), "Non-allied player glows by default");
+            Warfare.setAlly(player, visitor);
+            visitor.removeStatusEffect(StatusEffects.GLOWING);
+            context.assertEquals(KingdomRelicEffects.survey(world, player), 0, "No alert for an allied player");
+            context.assertFalse(visitor.hasStatusEffect(StatusEffects.GLOWING), "Allied player does not glow");
+            Warfare.declareWar(player, visitor);
+            context.assertEquals(KingdomRelicEffects.survey(world, player), 1, "War enemy triggers an alert");
+            context.assertTrue(visitor.hasStatusEffect(StatusEffects.GLOWING), "War enemy glows");
             context.assertEquals(KingdomRelicEffects.survey(world, player), 0, "No repeated alert while inside");
             zombie.refreshPositionAndAngles(center.add(8, 0, 0), 0, 0);
             context.assertEquals(KingdomRelicEffects.survey(world, player), 0, "No alerts from outside");
@@ -68,7 +74,10 @@ public final class KingdomRelicsGameTest {
             context.assertEquals(KingdomRelicEffects.survey(world, player), 1, "Re-entry triggers another alert");
             context.complete();
         } finally {
-            diplomacy.setRelation(player.getUuid(), visitor.getUuid(), KingdomDiplomacyState.Relation.NEUTRAL);
+            visitor.discard();
+            DiplomacyData.getOrCreate(world).declareWar(player.getUuid(), visitor.getUuid());
+            KingdomDiplomacyState.get(world).setRelation(player.getUuid(), visitor.getUuid(),
+                    KingdomDiplomacyState.Relation.NEUTRAL);
             KingdomData.getOrCreate(world).remove(player.getUuid());
             KingdomRelicEffects.survey(world, player);
         }
