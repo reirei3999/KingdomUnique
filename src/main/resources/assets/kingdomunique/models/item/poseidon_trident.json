@@ -2,5 +2,11 @@
   "parent": "minecraft:item/handheld",
   "textures": {
     "layer0": "kingdomunique:item/poseidon_trident"
-  }
+  },
+  "overrides": [
+    {
+      "predicate": { "kingdomunique:throwing": 1 },
+      "model": "kingdomunique:item/poseidon_trident_throwing"
+    }
+  ]
 }
