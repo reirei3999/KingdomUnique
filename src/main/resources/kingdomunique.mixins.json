@@ -51,6 +51,7 @@
   "client": [
     "client.ArmorElytraRendererMixin",
     "client.ArmorVeilRendererMixin",
+    "client.UniqueArmorTextureMixin",
     "client.VillagerRendererMixin"
   ],
   "injectors": {
