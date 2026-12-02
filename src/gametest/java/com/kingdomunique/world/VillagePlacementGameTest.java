@@ -4,6 +4,7 @@ import com.kingdomunique.building.BuildingType;
 import com.kingdomunique.building.KingdomBuildingState;
 import com.kingdomunique.building.StructureRotationUtil;
 import com.kingdomunique.data.WorldUniqueData;
+import com.kingdomunique.gametest.IsolatedArea;
 import com.kingdomunique.kingdom.KingdomData;
 import com.kingdomunique.kingdom.KingdomManager;
 import com.mojang.authlib.GameProfile;
@@ -159,7 +160,7 @@ public final class VillagePlacementGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "starter_population")
     public void starterPopulationSurvivesReloadAndMatchesRecruitment(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos center = new BlockPos(2400, 100, 2400);
+        BlockPos center = IsolatedArea.center(context, "starter_population", 159);
         for (int x = -48; x <= 48; x++) {
             for (int z = -48; z <= 48; z++) {
                 world.setBlockState(center.add(x, 0, z), Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
@@ -269,7 +270,7 @@ public final class VillagePlacementGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "village_entrances")
     public void generatedEntrancesKeepBothDoorHalvesAndDecor(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos center = context.getAbsolutePos(new BlockPos(40, 95, 40));
+        BlockPos center = IsolatedArea.center(context, "village_entrances", 95);
         for (int x = -32; x <= 32; x++) {
             for (int z = -40; z <= 32; z++) {
                 world.setBlockState(center.add(x, 0, z), Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
@@ -353,7 +354,7 @@ public final class VillagePlacementGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "water_village_relocation")
     public void worldVillageRelocatesFromBrokenIceToLand(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos planned = context.getAbsolutePos(new BlockPos(800, 180, 800));
+        BlockPos planned = IsolatedArea.center(context, "water_village_relocation", 180);
         for (int x = -112; x <= 144; x++) {
             for (int z = -112; z <= 112; z++) {
                 world.setBlockState(planned.add(x, 0, z),
@@ -405,7 +406,7 @@ public final class VillagePlacementGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "water_village_empty")
     public void waterVillageWithoutLandStaysPending(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos center = context.getAbsolutePos(new BlockPos(1600, 180, 800));
+        BlockPos center = IsolatedArea.center(context, "water_village_empty", 180);
         for (int x = -272; x <= 272; x++) {
             for (int z = -272; z <= 272; z++) {
                 world.setBlockState(center.add(x, 0, z), Blocks.WATER.getDefaultState(), Block.NOTIFY_LISTENERS);
@@ -450,7 +451,7 @@ public final class VillagePlacementGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "water_village_biomes")
     public void aquaticBiomesAreRejectedEvenOnSolidIce(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos center = context.getAbsolutePos(new BlockPos(2400, 180, 800));
+        BlockPos center = IsolatedArea.center(context, "water_village_biomes", 180);
         for (int x = -40; x <= 40; x++) {
             for (int z = -48; z <= 40; z++) {
                 world.setBlockState(center.add(x, 0, z), Blocks.ICE.getDefaultState(), Block.NOTIFY_LISTENERS);
@@ -480,7 +481,7 @@ public final class VillagePlacementGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "starter_village")
     public void registeringKingdomVillageForceLoadsItsChunks(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos spawn = context.getAbsolutePos(new BlockPos(527, 0, 527));
+        BlockPos spawn = IsolatedArea.center(context, "starter_village", 0);
         ChunkPos farCorner = new ChunkPos(spawn.add(104, 0, 104));
         context.assertTrue(world.getChunkManager().getWorldChunk(farCorner.x, farCorner.z) == null,
                 "The village's far corner must start unloaded");
@@ -515,15 +516,9 @@ public final class VillagePlacementGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "starter_hall_terrace")
     public void starterHallUsesTerraceInsteadOfBuriedCenterHeight(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos center = context.getAbsolutePos(new BlockPos(40, 70, 40));
+        BlockPos center = IsolatedArea.center(context, "starter_hall_terrace", 70);
         for (int x = -18; x <= 18; x++) {
             for (int z = -35; z <= 18; z++) {
-                // 共有テストワールドに残る他テストの建造物が地形を覆うと高さマップが変わるため、先に取り除く。
-                int top = world.getTopY(Heightmap.Type.WORLD_SURFACE, center.getX() + x, center.getZ() + z);
-                for (int y = center.getY(); y < top; y++) {
-                    world.setBlockState(center.add(x, y - center.getY(), z), Blocks.AIR.getDefaultState(),
-                            Block.NOTIFY_LISTENERS | Block.FORCE_STATE | Block.SKIP_DROPS);
-                }
                 int elevation = z <= -8 ? 12 : z <= -1 ? -z : 0;
                 BlockPos ground = center.add(x, elevation, z);
                 world.setBlockState(ground, Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
@@ -552,7 +547,7 @@ public final class VillagePlacementGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "starter_hall_site")
     public void starterHallClearsCanopyAndLevelsFoundation(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos center = context.getAbsolutePos(new BlockPos(40, 85, 40));
+        BlockPos center = IsolatedArea.center(context, "starter_hall_site", 85);
         for (int x = -32; x <= 32; x++) {
             for (int z = -40; z <= 32; z++) {
                 int elevation = x < 0 ? 0 : 1;
@@ -598,7 +593,7 @@ public final class VillagePlacementGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "starter_blueprints_only")
     public void villageWithoutBlueprintHousePlotLeavesTerrainUnchanged(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos center = context.getAbsolutePos(new BlockPos(800, 125, 40));
+        BlockPos center = IsolatedArea.center(context, "starter_blueprints_only", 125);
         for (int x = -35; x <= 35; x++) {
             for (int z = -48; z <= 36; z++) {
                 boolean hallPlot = x >= -5 && x <= 5 && z >= -20 && z <= -5;
@@ -627,7 +622,7 @@ public final class VillagePlacementGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "debug_village_ravine")
     public void debugVillageAvoidsBelowSeaLevelTerrain(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos start = context.getAbsolutePos(new BlockPos(40, 0, 40));
+        BlockPos start = IsolatedArea.center(context, "debug_village_ravine", 0);
         BlockPos surface = new BlockPos(start.getX(), world.getSeaLevel() + 6, start.getZ());
         for (int x = -48; x <= 48; x++) {
             for (int z = -52; z <= 48; z++) {
@@ -655,19 +650,17 @@ public final class VillagePlacementGameTest {
         context.complete();
     }
 
-    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "starter_hall_wildlife", tickLimit = 140)
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "starter_hall_wildlife", tickLimit = 400)
     public void starterVillageProtectsAnimalsAndClearsPlantsWithoutDrops(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos center = context.getAbsolutePos(new BlockPos(40, 85, 40));
+        BlockPos center = IsolatedArea.center(context, "starter_hall_wildlife", 85);
+        IsolatedArea.whenTicking(context, center, 3, () -> protectAnimalsAndClearPlants(context, world, center));
+    }
+
+    private static void protectAnimalsAndClearPlants(TestContext context, ServerWorld world, BlockPos center) {
         for (int x = -32; x <= 32; x++) {
             for (int z = -40; z <= 32; z++) {
                 BlockPos ground = center.add(x, 0, z);
-                int top = world.getTopY(Heightmap.Type.WORLD_SURFACE, ground.getX(), ground.getZ());
-                for (int y = ground.getY() + 1; y < top; y++) {
-                    world.setBlockState(new BlockPos(ground.getX(), y, ground.getZ()),
-                            Blocks.AIR.getDefaultState(),
-                            Block.NOTIFY_LISTENERS | Block.FORCE_STATE | Block.SKIP_DROPS);
-                }
                 world.setBlockState(ground, Blocks.GRASS_BLOCK.getDefaultState(), Block.NOTIFY_LISTENERS);
                 world.setBlockState(ground.up(), Blocks.SHORT_GRASS.getDefaultState(), Block.NOTIFY_LISTENERS);
             }
@@ -707,6 +700,7 @@ public final class VillagePlacementGameTest {
                         "The relocated cow must survive without suffocation damage");
             }
             assertNoGenerationDrops(context, world, site, existingItem);
+            IsolatedArea.release(world, center, 3);
             context.complete();
         });
     }
@@ -728,7 +722,7 @@ public final class VillagePlacementGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "starter_village_buildings")
     public void starterVillageBuildingsCountAsKingdomBuildings(TestContext context) {
         ServerWorld world = context.getWorld();
-        BlockPos center = context.getAbsolutePos(new BlockPos(400, 95, 40));
+        BlockPos center = IsolatedArea.center(context, "starter_village_buildings", 95);
         for (int x = -32; x <= 32; x++) {
             for (int z = -40; z <= 32; z++) {
                 world.setBlockState(center.add(x, 0, z), Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
