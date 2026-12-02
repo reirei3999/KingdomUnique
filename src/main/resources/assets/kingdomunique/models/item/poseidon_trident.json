@@ -1,3 +1,6 @@
 {
-  "parent": "minecraft:item/trident"
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "kingdomunique:item/poseidon_trident"
+  }
 }
