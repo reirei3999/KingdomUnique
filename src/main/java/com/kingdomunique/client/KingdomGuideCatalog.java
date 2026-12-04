@@ -78,7 +78,7 @@ final class KingdomGuideCatalog {
                 if (p != null) panel.paragraph(renderer,
                         "国民 " + p.population() + "人 / 人口上限 " + p.populationCap() + "人・新築の民家 " + p.newHouses() + "軒",
                         KuTheme.PRIMARY);
-                line(panel, renderer, "初期村にはすでに民家と建築士がいる。この目標は『最初の村を作る』ではなく、民家を増築すること。");
+                line(panel, renderer, "初期村には民家と建築士がいる。設計図と建材を用意して、民家を増築しよう。");
                 line(panel, renderer, "1. 建築士との交易で民家の設計図を買うか、作業台で下のレシピを作る。");
                 panel.paragraph(renderer, "【設計図のレシピ】", KuTheme.GOLD);
                 line(panel, renderer, "上段：オークの板材・オークの板材・オークの板材\n中段：紙・エメラルド・紙\n下段：丸石・丸石・丸石");
