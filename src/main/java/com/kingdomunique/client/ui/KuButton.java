@@ -22,6 +22,7 @@ public final class KuButton extends ButtonWidget {
     private final Tooltip fullLabel;
     private final boolean primary;
     private final boolean labelTooltip;
+    private final boolean selectionBorder;
 
     private KuButton(Builder builder) {
         super(builder.x, builder.y, builder.width, builder.height, builder.message,
@@ -33,6 +34,7 @@ public final class KuButton extends ButtonWidget {
         selected = builder.selected;
         primary = builder.primary;
         labelTooltip = builder.labelTooltip;
+        selectionBorder = builder.selectionBorder;
         fullLabel = Tooltip.of(builder.message);
     }
 
@@ -47,7 +49,11 @@ public final class KuButton extends ButtonWidget {
         boolean highlighted = active && (isHovered() || isFocused() || chosen);
         int fill = !active ? KuTheme.INSET : primary ? accent : highlighted ? KuTheme.HEADER : KuTheme.CARD;
         context.fill(getX(), getY(), getX() + width, getY() + height, fill);
-        KuTheme.drawBorder(context, getX(), getY(), width, height, highlighted ? accent : KuTheme.BORDER);
+        int border = highlighted ? accent : KuTheme.BORDER;
+        if (selectionBorder && !chosen) {
+            border = active && isHovered() ? KuTheme.SECONDARY : KuTheme.BORDER;
+        }
+        KuTheme.drawBorder(context, getX(), getY(), width, height, border);
         if (chosen) context.fill(getX() + 2, getY() + 2, getX() + 4, getY() + height - 2, accent);
         if (active && isFocused()) {
             KuTheme.drawBorder(context, getX() + 3, getY() + 3, width - 6, height - 6,
@@ -97,6 +103,7 @@ public final class KuButton extends ButtonWidget {
         private BooleanSupplier selected = () -> false;
         private boolean primary;
         private boolean labelTooltip = true;
+        private boolean selectionBorder;
 
         private Builder(Text message, PressAction action) {
             this.message = message;
@@ -130,6 +137,12 @@ public final class KuButton extends ButtonWidget {
         /** Use when the full label is already visible in an adjacent detail panel. */
         public Builder labelTooltip(boolean enabled) {
             labelTooltip = enabled;
+            return this;
+        }
+
+        /** Reserve the accent outline for selection; hover stays neutral and focus keeps its inset. */
+        public Builder selectionBorder() {
+            selectionBorder = true;
             return this;
         }
 

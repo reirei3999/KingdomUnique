@@ -63,15 +63,22 @@ public final class KingdomNameScreen extends Screen {
         int cy = this.height / 2;
         KuTheme.drawTitle(context, textRenderer, title, cx, cy - 60);
         context.drawCenteredTextWithShadow(this.textRenderer,
-                Text.literal("この王国の名前を入力してください（名札に表示されます）"),
+                Text.literal("王国の名前を入力（国民の名札に表示）"),
                 cx, cy - 44, KuTheme.PRIMARY);
+        int hintWidth = Math.min(400, width - 24) - 24;
+        int hintY = cy + 36;
+        for (var line : textRenderer.wrapLines(Text.literal("建国後は「"
+                + KeyBindings.statusKeyName().getString() + "」で王国の道しるべ"), hintWidth)) {
+            context.drawTextWithShadow(textRenderer, line, cx - hintWidth / 2, hintY, KuTheme.SECONDARY);
+            hintY += 12;
+        }
     }
 
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, width, height, KuTheme.BACKDROP);
         int w = Math.min(400, width - 24);
-        KuTheme.drawPanel(context, (width - w) / 2, height / 2 - 70, w, 120, KuTheme.GOLD);
+        KuTheme.drawPanel(context, (width - w) / 2, height / 2 - 70, w, 138, KuTheme.GOLD);
         KuTheme.drawSlot(context, width / 2 - 110, height / 2 - 30, 220, 20);
         if (nameField != null && nameField.isFocused()) {
             KuTheme.drawBorder(context, width / 2 - 110, height / 2 - 30, 220, 20, KuTheme.GOLD);

@@ -21,7 +21,8 @@ public final class StatusClient {
         ClientPlayNetworking.registerGlobalReceiver(SyncPlayerStatusPayload.ID, (payload, context) -> {
             latest = payload;
             // Kキーで既に画面を開いている場合は差し替えず、選択状態を保持する。
-            if (payload.openScreen() && !(context.client().currentScreen instanceof StatusScreen)) {
+            if (payload.openScreen() && !(context.client().currentScreen instanceof StatusScreen)
+                    && !(context.client().currentScreen instanceof KingdomGuideScreen)) {
                 context.client().execute(() ->
                         context.client().setScreen(new StatusScreen(payload)));
             }

@@ -93,6 +93,15 @@ public final class PendingSelectionState extends PersistentState {
         return queue == null ? null : queue.getFirst();
     }
 
+    public boolean hasTriggered(UUID playerUuid, ContentRegistry.Kind kind) {
+        var kinds = triggered.get(playerUuid);
+        return kinds != null && kinds.contains(kind);
+    }
+
+    public boolean hasAncientCityTriggered(UUID playerUuid) {
+        return ancientCityTriggered.contains(playerUuid);
+    }
+
     public boolean recordTrigger(UUID playerUuid, ContentRegistry.Kind kind) {
         if (!triggered.computeIfAbsent(playerUuid, ignored -> EnumSet.noneOf(ContentRegistry.Kind.class)).add(kind)) {
             return false;
