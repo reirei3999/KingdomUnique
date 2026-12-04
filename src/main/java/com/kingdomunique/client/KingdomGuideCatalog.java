@@ -130,7 +130,9 @@ final class KingdomGuideCatalog {
     }
 
     private static void line(KuTextPanel panel, TextRenderer renderer, String text) {
-        panel.paragraph(renderer, text, KuTheme.BODY);
+        // An ASCII space makes Minecraft wrap a long Japanese step after its number alone.
+        // Keep the step label attached to its first word instead.
+        panel.paragraph(renderer, text.replaceFirst("^([1-4])\\. ", "$1．"), KuTheme.BODY);
         panel.paragraph(renderer, " ", KuTheme.BODY);
     }
 

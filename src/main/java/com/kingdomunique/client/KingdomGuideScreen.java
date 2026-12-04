@@ -33,7 +33,7 @@ public final class KingdomGuideScreen extends Screen {
     private int top() { return (height - panelHeight()) / 2; }
     private int laneWidth() { return (panelWidth() - 32) / 3; }
     private int laneX(int lane) { return left() + 10 + lane * (laneWidth() + 6); }
-    private int cardHeight() { return Math.max(30, (panelHeight() - 128) / 3); }
+    private int cardHeight() { return Math.max(30, (panelHeight() - 134) / 3); }
     private int cardY(int row) { return top() + 82 + row * (cardHeight() + 4); }
 
     @Override
@@ -57,7 +57,8 @@ public final class KingdomGuideScreen extends Screen {
             for (int row = 0; row < 3; row++) for (Goal goal : Goal.values()) {
                 if (goal.row != row) continue;
                 cards.put(goal, addDrawableChild(KuButton.themed(Text.literal(goal.label), button -> select(goal))
-                        .accent(goal.accent).card(new ItemStack(goal.icon), Text.empty(), () -> goal == selected)
+                        .accent(goal.accent).selectionBorder()
+                        .card(new ItemStack(goal.icon), Text.empty(), () -> goal == selected)
                         .dimensions(laneX(goal.lane), cardY(goal.row), laneWidth(), cardHeight()).build()));
             }
         }
@@ -69,10 +70,10 @@ public final class KingdomGuideScreen extends Screen {
                 rebuild();
                 setFocused(primary);
             }
-        }).accent(KuTheme.GOLD).primary().dimensions(left() + 10, top() + panelHeight() - 29,
+        }).accent(KuTheme.GOLD).primary().dimensions(left() + 10, top() + panelHeight() - 36,
                 Math.min(220, panelWidth() - 96), 20).build());
         closeButton = addDrawableChild(KuButton.themed(Text.literal("閉じる"), button -> close())
-                .accent(KuTheme.GOLD).dimensions(left() + panelWidth() - 74, top() + panelHeight() - 29, 64, 20).build());
+                .accent(KuTheme.GOLD).dimensions(left() + panelWidth() - 74, top() + panelHeight() - 36, 64, 20).build());
         updateLabels();
         if (guideFocused) setInitialFocus(guideTab);
         else if (journalFocused) setInitialFocus(journalTab);
@@ -108,7 +109,7 @@ public final class KingdomGuideScreen extends Screen {
         else renderMap(context);
         context.drawTextWithShadow(textRenderer, showingDetails ? details.hint()
                         : "矢印: 選択 / Tab・Enter: 操作 / Esc: 閉じる",
-                left() + 10, top() + panelHeight() - 10, KuTheme.SECONDARY);
+                left() + 10, top() + panelHeight() - 12, KuTheme.SECONDARY);
     }
 
     private void renderMap(DrawContext context) {
@@ -138,7 +139,7 @@ public final class KingdomGuideScreen extends Screen {
     private void renderDetails(DrawContext context) {
         context.drawItem(new ItemStack(selected.icon), left() + 10, top() + 55);
         context.drawTextWithShadow(textRenderer, selected.title, left() + 32, top() + 59, selected.accent);
-        int x = left() + 10, y = top() + 78, w = panelWidth() - 20, h = panelHeight() - 116;
+        int x = left() + 10, y = top() + 78, w = panelWidth() - 20, h = panelHeight() - 122;
         KuTheme.drawSlot(context, x, y, w, h);
         details.begin(x + 6, y + 5, w - 12, h - 10);
         KingdomGuideCatalog.describe(details, textRenderer, selected, GuideClient.latest());
