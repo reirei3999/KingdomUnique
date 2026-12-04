@@ -33,8 +33,9 @@ public final class KingdomGuideScreen extends Screen {
     private int top() { return (height - panelHeight()) / 2; }
     private int laneWidth() { return (panelWidth() - 32) / 3; }
     private int laneX(int lane) { return left() + 10 + lane * (laneWidth() + 6); }
-    private int cardHeight() { return Math.max(30, (panelHeight() - 134) / 3); }
-    private int cardY(int row) { return top() + 82 + row * (cardHeight() + 4); }
+    // Two text lines plus the focus inset need at least 32px, including in small windows.
+    private int cardHeight() { return Math.max(32, (panelHeight() - 130) / 3); }
+    private int cardY(int row) { return top() + 82 + row * (cardHeight() + 2); }
 
     @Override
     protected void init() {
