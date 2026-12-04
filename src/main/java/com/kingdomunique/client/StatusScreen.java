@@ -71,9 +71,6 @@ public final class StatusScreen extends Screen {
         boolean guideFocused = guideButton != null && getFocused() == guideButton;
         entryButtons.clear();
         tabs.clear();
-        guideButton = addDrawableChild(KuButton.themed(Text.literal("道しるべへ"), button ->
-                        client.setScreen(guide == null ? new KingdomGuideScreen() : guide))
-                .accent(KuTheme.GOLD).dimensions(left() + panelWidth() - 106, top() + 3, 96, 20).build());
         int tabWidth = (panelWidth() - 24) / Section.values().length;
         for (Section tab : Section.values()) {
             tabs.add(addDrawableChild(KuButton.themed(Text.literal(tab.label), button -> changeSection(tab))
@@ -100,8 +97,12 @@ public final class StatusScreen extends Screen {
                         listWidth() / 2 - 2, 20).build());
         previous.active = listOffset > 0;
         next.active = listOffset + visible < entries.size();
+        // Keep navigation away from vanilla's top-right first-play tutorial toasts.
+        guideButton = addDrawableChild(KuButton.themed(Text.literal("道しるべへ"), button ->
+                        client.setScreen(guide == null ? new KingdomGuideScreen() : guide))
+                .accent(KuTheme.GOLD).dimensions(left() + 10, top() + panelHeight() - 24, 96, 20).build());
         closeButton = addDrawableChild(KuButton.themed(Text.literal("閉じる (Esc)"), button -> close())
-                .accent(KuTheme.GOLD).dimensions(left() + panelWidth() - 118, top() + panelHeight() - 27, 108, 20).build());
+                .accent(KuTheme.GOLD).dimensions(left() + panelWidth() - 118, top() + panelHeight() - 24, 108, 20).build());
         if (guideFocused) setInitialFocus(guideButton);
         else if (focusedTab >= 0) setInitialFocus(tabs.get(focusedTab));
         else if (previousFocused && previous.active) setInitialFocus(previous);
@@ -163,8 +164,8 @@ public final class StatusScreen extends Screen {
                 left() + 10, top() + 55, section.accent());
         KuTheme.drawSlot(context, detailX() - 3, top() + 57, detailWidth() + 3, panelHeight() - 91);
         if (!entries.isEmpty()) drawEntry(context, entries.get(selectedIndex));
-        context.drawTextWithShadow(textRenderer, panelWidth() < 420 ? "←→: 項目  ↑↓: 詳細" : "↑↓: 詳細  ←→: 項目  Tab: 移動",
-                left() + 10, top() + panelHeight() - 19, KuTheme.MUTED);
+        context.drawTextWithShadow(textRenderer, "←→項目  ↑↓詳細",
+                left() + 10, top() + panelHeight() - 35, KuTheme.MUTED);
     }
 
     private void drawEntry(DrawContext context, Entry entry) {
