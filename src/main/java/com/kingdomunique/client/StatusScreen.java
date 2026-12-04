@@ -29,13 +29,20 @@ public final class StatusScreen extends Screen {
     private final KuTextPanel details = new KuTextPanel();
     private final List<KuButton> entryButtons = new ArrayList<>();
     private final List<KuButton> tabs = new ArrayList<>();
+    private final Screen guide;
+    private KuButton guideButton;
     private KuButton previous, next, closeButton;
     private int cooldownTicks;
 
     public StatusScreen() { this(StatusClient.latest()); }
 
     public StatusScreen(SyncPlayerStatusPayload payload) {
+        this(payload, null);
+    }
+
+    public StatusScreen(SyncPlayerStatusPayload payload, Screen guide) {
         super(Text.literal("ユニーク手帳"));
+        this.guide = guide;
         status = payload;
         cooldownTicks = payload.cooldownTicks();
         lastLiveStatus = StatusClient.latest();
@@ -61,8 +68,12 @@ public final class StatusScreen extends Screen {
         boolean previousFocused = previous != null && getFocused() == previous;
         boolean nextFocused = next != null && getFocused() == next;
         boolean closeFocused = closeButton != null && getFocused() == closeButton;
+        boolean guideFocused = guideButton != null && getFocused() == guideButton;
         entryButtons.clear();
         tabs.clear();
+        guideButton = addDrawableChild(KuButton.themed(Text.literal("道しるべへ"), button ->
+                        client.setScreen(guide == null ? new KingdomGuideScreen() : guide))
+                .accent(KuTheme.GOLD).dimensions(left() + panelWidth() - 106, top() + 3, 96, 20).build());
         int tabWidth = (panelWidth() - 24) / Section.values().length;
         for (Section tab : Section.values()) {
             tabs.add(addDrawableChild(KuButton.themed(Text.literal(tab.label), button -> changeSection(tab))
@@ -89,9 +100,10 @@ public final class StatusScreen extends Screen {
                         listWidth() / 2 - 2, 20).build());
         previous.active = listOffset > 0;
         next.active = listOffset + visible < entries.size();
-        closeButton = addDrawableChild(KuButton.themed(Text.literal("閉じる (K / Esc)"), button -> close())
+        closeButton = addDrawableChild(KuButton.themed(Text.literal("閉じる (Esc)"), button -> close())
                 .accent(KuTheme.GOLD).dimensions(left() + panelWidth() - 118, top() + panelHeight() - 27, 108, 20).build());
-        if (focusedTab >= 0) setInitialFocus(tabs.get(focusedTab));
+        if (guideFocused) setInitialFocus(guideButton);
+        else if (focusedTab >= 0) setInitialFocus(tabs.get(focusedTab));
         else if (previousFocused && previous.active) setInitialFocus(previous);
         else if (nextFocused && next.active) setInitialFocus(next);
         else if (closeFocused) setInitialFocus(closeButton);
@@ -147,7 +159,6 @@ public final class StatusScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
         context.drawTextWithShadow(textRenderer, title, left() + 10, top() + 9, KuTheme.GOLD);
-        context.drawTextWithShadow(textRenderer, "効果と入手条件", left() + panelWidth() - 98, top() + 9, KuTheme.SECONDARY);
         context.drawTextWithShadow(textRenderer, section.label + " " + (selectedIndex + 1) + " / " + entries.size() + " 件",
                 left() + 10, top() + 55, section.accent());
         KuTheme.drawSlot(context, detailX() - 3, top() + 57, detailWidth() + 3, panelHeight() - 91);
@@ -189,7 +200,7 @@ public final class StatusScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_K) { close(); return true; }
+        if (KeyBindings.isStatusKey(keyCode, scanCode)) { close(); return true; }
         if (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_DOWN
                 || keyCode == GLFW.GLFW_KEY_PAGE_UP || keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
             details.scroll(keyCode == GLFW.GLFW_KEY_UP ? -1 : keyCode == GLFW.GLFW_KEY_DOWN ? 1

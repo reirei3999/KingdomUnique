@@ -42,6 +42,7 @@ public class KingdomUniqueClientMod implements ClientModInitializer {
 
         // ステータス確認画面（/ku info・Kキー）と統合HUD。
         com.kingdomunique.client.StatusClient.initialize();
+        com.kingdomunique.client.GuideClient.initialize();
         com.kingdomunique.client.KingdomUnifiedHud.register();
         com.kingdomunique.client.KingdomUnifiedHud.registerPopulationReceiver();
 

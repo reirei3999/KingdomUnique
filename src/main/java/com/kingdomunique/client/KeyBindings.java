@@ -154,7 +154,7 @@ public final class KeyBindings {
             }
             if (statusKey.wasPressed()) {
                 // 待ち時間なしで詳細画面を開き、ついでにサーバーへ最新状態を要求する。
-                client.setScreen(new StatusScreen());
+                client.setScreen(new KingdomGuideScreen());
                 if (ClientPlayNetworking.canSend(RequestStatusPayload.ID)) {
                     ClientPlayNetworking.send(new RequestStatusPayload());
                 }
@@ -211,5 +211,13 @@ public final class KeyBindings {
 
     public static KeyBinding getMaterialDetailsKey() {
         return materialDetailsKey;
+    }
+
+    public static boolean isStatusKey(int keyCode, int scanCode) {
+        return statusKey != null && statusKey.matchesKey(keyCode, scanCode);
+    }
+
+    public static Text statusKeyName() {
+        return statusKey.getBoundKeyLocalizedText();
     }
 }

@@ -11,6 +11,7 @@ import com.kingdomunique.data.WorldUniqueData;
 import com.kingdomunique.kingdom.KingdomManager;
 import com.kingdomunique.network.BuildingBoxesSyncPayload;
 import com.kingdomunique.network.KingdomPopulationSyncPayload;
+import com.kingdomunique.network.GuideProgressPayload;
 import com.kingdomunique.network.RequestStatusPayload;
 import com.kingdomunique.network.SyncPlayerStatusPayload;
 import com.kingdomunique.registry.UniqueContentRegistry;
@@ -35,8 +36,14 @@ public final class StatusManager {
 
     public static void register() {
         BuildingBoxesSyncPayload.initialize();
+        // Initialize the guide's separate codec before players join.
+        GuideProgressPayload.initialize();
         ServerPlayNetworking.registerGlobalReceiver(RequestStatusPayload.ID,
-                (payload, context) -> sendStatus(context.player(), true));
+                (payload, context) -> {
+                    // K already opened the screen locally. A late response must not reopen it after K/Esc.
+                    sendStatus(context.player(), false);
+                    syncPopulationToPlayer(context.player(), context.server().getOverworld());
+                });
         ServerTickEvents.END_SERVER_TICK.register(StatusManager::onTick);
     }
 
@@ -85,10 +92,14 @@ public final class StatusManager {
 
     /** 王国の現在人口・上限をクライアントへ同期する。 */
     public static void syncPopulationToPlayer(ServerPlayerEntity player, ServerWorld world) {
-        if (!ServerPlayNetworking.canSend(player, KingdomPopulationSyncPayload.ID)) {
+        boolean populationSupported = ServerPlayNetworking.canSend(player, KingdomPopulationSyncPayload.ID);
+        boolean guideSupported = ServerPlayNetworking.canSend(player, GuideProgressPayload.ID);
+        if (!populationSupported && !guideSupported) {
             return;
         }
-        ServerPlayNetworking.send(player, populationPayload(player, world));
+        var population = populationPayload(player, world);
+        if (populationSupported) ServerPlayNetworking.send(player, population);
+        if (guideSupported) ServerPlayNetworking.send(player, GuideProgress.snapshot(player, world, population));
     }
 
     public static KingdomPopulationSyncPayload populationPayload(ServerPlayerEntity player, ServerWorld world) {

@@ -28,6 +28,7 @@
       "com.kingdomunique.effect.ArmorMigrationGameTest",
       "com.kingdomunique.data.AcquisitionGameTest",
       "com.kingdomunique.data.PendingSelectionQueueGameTest",
+      "com.kingdomunique.data.GuideProgressGameTest",
       "com.kingdomunique.trade.CitizenMerchantGameTest",
       "com.kingdomunique.unique.VillageWeaponChestGameTest",
       "com.kingdomunique.compat.jei.JeiLanguageGameTest",
