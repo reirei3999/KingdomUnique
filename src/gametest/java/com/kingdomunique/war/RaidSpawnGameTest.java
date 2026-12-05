@@ -24,7 +24,7 @@ import java.util.UUID;
 
 public final class RaidSpawnGameTest {
 
-    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "raid_spawn", tickLimit = 400)
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "raid_spawn", tickLimit = 600)
     public void raidersSpawnOnSurfaceAndBlockCompletionWhileUnloaded(TestContext context) throws Exception {
         ServerWorld world = context.getWorld();
         ServerPlayerEntity king = player(world);
@@ -72,17 +72,29 @@ public final class RaidSpawnGameTest {
                 context.assertTrue((boolean) remaining.invoke(null, world, king.getUuid()),
                         "Living raiders must block completion");
 
+                raiders.get(1).discard();
+                context.assertTrue(policies.raiders(king.getUuid()).size() == 3,
+                        "A discarded raider must stop being tracked");
+            } catch (ReflectiveOperationException e) {
+                cleanup(policies, kingdoms, king, raiders);
+                throw new RuntimeException(e);
+            }
+        });
+        // 出現用チケットが切れて国境のチャンクがアンロードされた後も、生きた敵として残ること。
+        context.waitAndRun(420L, () -> {
+            try {
                 Entity stored = raiders.get(0);
-                stored.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                for (int i = 1; i < raiders.size(); i++) {
-                    raiders.get(i).discard();
-                }
-                context.assertTrue(policies.raiders(king.getUuid()).equals(java.util.Set.of(stored.getUuid())),
-                        "Only the raider saved with its chunk must stay tracked");
+                context.assertTrue(world.getEntity(stored.getUuid()) == null,
+                        "The border chunk should have been unloaded with its raider");
+                context.assertTrue(policies.raiders(king.getUuid()).size() == 3,
+                        "Raiders saved with their chunk must stay tracked, got "
+                                + policies.raiders(king.getUuid()).size());
+                var remaining = RaidSystem.class.getDeclaredMethod("hasLivingRaiders", ServerWorld.class, UUID.class);
+                remaining.setAccessible(true);
                 context.assertTrue((boolean) remaining.invoke(null, world, king.getUuid()),
-                        "A raider in an unloaded chunk must still block completion");
+                        "Raiders in unloaded chunks must still block completion");
 
-                policies.removeRaider(stored.getUuid());
+                policies.setRaiders(king.getUuid(), List.of());
                 context.assertFalse((boolean) remaining.invoke(null, world, king.getUuid()),
                         "Completion must be possible once every raider is gone");
             } catch (ReflectiveOperationException e) {

@@ -56,10 +56,12 @@ public final class RaidSystem {
         if (!data.hasTrackedRaiders()) {
             return;
         }
+        // チャンクの追跡終了時は削除理由が null のまま呼ばれるので、生きたまま保存される敵として扱う。
         Entity.RemovalReason reason = entity.getRemovalReason();
-        boolean savedWithChunk = reason == Entity.RemovalReason.UNLOADED_TO_CHUNK
+        boolean stillInWorld = reason == null
+                || reason == Entity.RemovalReason.UNLOADED_TO_CHUNK
                 || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER;
-        if (!savedWithChunk || !hasRaidTag(entity)) {
+        if (!stillInWorld || !hasRaidTag(entity)) {
             data.removeRaider(entity.getUuid());
         }
     }
