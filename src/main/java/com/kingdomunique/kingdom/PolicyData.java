@@ -2,12 +2,18 @@ package com.kingdomunique.kingdom;
 
 import net.minecraft.datafixer.DataFixTypes;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.nbt.NbtHelper;
+import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.PersistentState;
 
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** 王国ごとの政策・大襲撃の状態を永続保存する。 */
@@ -22,6 +28,8 @@ public class PolicyData extends PersistentState {
     );
 
     private final Map<UUID, PolicyState> states = new HashMap<>();
+    /** 王国ごとの、まだ倒されていない大襲撃の敵 UUID（チャンク外に出た敵も含む）。 */
+    private final Map<UUID, Set<UUID>> raiders = new HashMap<>();
 
     public PolicyData() {
     }
@@ -40,6 +48,14 @@ public class PolicyData extends PersistentState {
                         c.getInt("lastRaidDay"),
                         c.getBoolean("rewardGiven")
                 ));
+                NbtList list = c.getList("raiders", NbtElement.INT_ARRAY_TYPE);
+                if (!list.isEmpty()) {
+                    Set<UUID> set = new HashSet<>();
+                    for (NbtElement element : list) {
+                        set.add(NbtHelper.toUuid(element));
+                    }
+                    raiders.put(uuid, set);
+                }
             } catch (IllegalArgumentException ignored) {
                 // 壊れたエントリは無視する。
             }
@@ -61,6 +77,14 @@ public class PolicyData extends PersistentState {
             c.putBoolean("raidActive", s.raidActive());
             c.putInt("lastRaidDay", s.lastRaidDay());
             c.putBoolean("rewardGiven", s.rewardGiven());
+            Set<UUID> tracked = raiders.get(entry.getKey());
+            if (tracked != null && !tracked.isEmpty()) {
+                NbtList list = new NbtList();
+                for (UUID raider : tracked) {
+                    list.add(NbtHelper.fromUuid(raider));
+                }
+                c.put("raiders", list);
+            }
             owners.put(entry.getKey().toString(), c);
         }
         nbt.put("owners", owners);
@@ -81,6 +105,45 @@ public class PolicyData extends PersistentState {
     public void put(UUID owner, PolicyState state) {
         states.put(owner, state);
         markDirty();
+    }
+
+    /** 大襲撃で出現させた敵を記録し直す（空なら記録を消す）。 */
+    public void setRaiders(UUID owner, Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            raiders.remove(owner);
+        } else {
+            raiders.put(owner, new HashSet<>(ids));
+        }
+        markDirty();
+    }
+
+    /** 記録中の大襲撃の敵（変更不可のコピー）。 */
+    public Set<UUID> raiders(UUID owner) {
+        Set<UUID> set = raiders.get(owner);
+        return set == null ? Set.of() : Set.copyOf(set);
+    }
+
+    public boolean hasTrackedRaiders() {
+        return !raiders.isEmpty();
+    }
+
+    /** 倒された・離脱した敵を記録から外す。外したら true。 */
+    public boolean removeRaider(UUID raider) {
+        boolean removed = false;
+        var it = raiders.values().iterator();
+        while (it.hasNext()) {
+            Set<UUID> set = it.next();
+            if (set.remove(raider)) {
+                removed = true;
+                if (set.isEmpty()) {
+                    it.remove();
+                }
+            }
+        }
+        if (removed) {
+            markDirty();
+        }
+        return removed;
     }
 
     /** 政策・襲撃状態。policy は Policy#name()、未設定なら null。 */

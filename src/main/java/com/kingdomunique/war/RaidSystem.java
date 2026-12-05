@@ -3,6 +3,7 @@ package com.kingdomunique.war;
 import com.kingdomunique.kingdom.KingdomData;
 import com.kingdomunique.kingdom.KingdomManager;
 import com.kingdomunique.kingdom.PolicyData;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
@@ -12,13 +13,18 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ChunkTicketType;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 
 /** 7日目の夜に王国領土へ迫る大襲撃と、朝の防衛褒賞。 */
@@ -28,12 +34,41 @@ public final class RaidSystem {
     private static final long NIGHT_START = 12500L;
     private static final long NIGHT_END = 23000L;
     private static final long MORNING_END = 2000L;
+    /** 出現直後の敵をエンティティとして登録させるため、国境のチャンクを短時間だけ読み込んでおく。 */
+    private static final ChunkTicketType<ChunkPos> RAID_SPAWN_TICKET =
+            ChunkTicketType.create("kingdomunique_raid_spawn", Comparator.comparingLong(ChunkPos::toLong), 200);
 
     private RaidSystem() {
     }
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(RaidSystem::onTick);
+        ServerEntityEvents.ENTITY_UNLOAD.register(RaidSystem::onEntityUnload);
+    }
+
+    /** チャンクごと保存された敵は記録に残し、倒された・離脱した・味方化した敵だけを外す。 */
+    private static void onEntityUnload(Entity entity, ServerWorld world) {
+        ServerWorld overworld = world.getServer().getOverworld();
+        if (overworld == null) {
+            return;
+        }
+        PolicyData data = PolicyData.getOrCreate(overworld);
+        if (!data.hasTrackedRaiders()) {
+            return;
+        }
+        // チャンクの追跡終了時は削除理由が null のまま呼ばれるので、生きたまま保存される敵として扱う。
+        Entity.RemovalReason reason = entity.getRemovalReason();
+        boolean stillInWorld = reason == null
+                || reason == Entity.RemovalReason.UNLOADED_TO_CHUNK
+                || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER;
+        if (!stillInWorld || !hasRaidTag(entity)) {
+            data.removeRaider(entity.getUuid());
+        }
+    }
+
+    private static boolean hasRaidTag(Entity entity) {
+        return entity.getCommandTags().stream().anyMatch(t -> t.startsWith("ku_raid_"))
+                && !com.kingdomunique.ability.AlliedMobManager.isAlly(entity);
     }
 
     private static void onTick(MinecraftServer server) {
@@ -83,12 +118,17 @@ public final class RaidSystem {
         };
         double power = 1.0D + Math.min(2.0D, citizens * 0.05D);
         int spawned = 0;
+        List<UUID> raiderIds = new ArrayList<>();
 
         for (int i = 0; i < count; i++) {
             double angle = i * 2.0D * Math.PI / count;
             int x = center.getX() + (int) Math.round(Math.cos(angle) * radius);
             int z = center.getZ() + (int) Math.round(Math.sin(angle) * radius);
-            int y = world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) + 1;
+            // 未ロードのチャンクでは高さマップが最下層を返すため、先に地形を読み込んでから地表を求める。
+            ChunkPos chunk = new ChunkPos(x >> 4, z >> 4);
+            world.getChunkManager().addTicket(RAID_SPAWN_TICKET, chunk, 1, chunk);
+            world.getChunk(chunk.x, chunk.z);
+            int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
 
             Entity entity = types[i % types.length].create(world);
             if (!(entity instanceof MobEntity mob)) {
@@ -96,13 +136,21 @@ public final class RaidSystem {
             }
             mob.refreshPositionAndAngles(x + 0.5D, y, z + 0.5D,
                     (float) (angle + Math.PI), 0.0F);
+            // 高さマップは葉を無視するので、低い枝などに埋まる場合は空きのある高さまで持ち上げる。
+            for (int lift = 1; lift <= 16 && !world.isSpaceEmpty(mob); lift++) {
+                mob.refreshPositionAndAngles(x + 0.5D, y + lift, z + 0.5D,
+                        (float) (angle + Math.PI), 0.0F);
+            }
             mob.addCommandTag(tag);
             mob.setPersistent();
             strengthen(mob, power);
-            world.spawnEntity(mob);
-            spawned++;
+            if (world.spawnEntity(mob)) {
+                raiderIds.add(mob.getUuid());
+                spawned++;
+            }
         }
 
+        data.setRaiders(king.getUuid(), raiderIds);
         data.put(king.getUuid(), state.withRaid(true, day));
         world.getServer().getPlayerManager().broadcast(
                 Text.literal("§c§l【大襲撃】§r 第" + day + "日、"
@@ -131,11 +179,23 @@ public final class RaidSystem {
         }
         int radius = KingdomManager.territoryRadius(world, owner) + 32;
         String tag = raidTag(owner);
-        Box box = new Box(center.getX() - radius, 0.0D, center.getZ() - radius,
-                center.getX() + radius, 320.0D, center.getZ() + radius);
-        return !world.getEntitiesByClass(MobEntity.class, box,
+        Box box = new Box(center.getX() - radius, world.getBottomY(), center.getZ() - radius,
+                center.getX() + radius, world.getTopY(), center.getZ() + radius);
+        if (!world.getEntitiesByClass(MobEntity.class, box,
                 mob -> mob.isAlive() && mob.getCommandTags().contains(tag)
-                        && !com.kingdomunique.ability.AlliedMobManager.isAlly(mob)).isEmpty();
+                        && !com.kingdomunique.ability.AlliedMobManager.isAlly(mob)).isEmpty()) {
+            return true;
+        }
+        // 未ロードのチャンクにいる敵は検索に掛からないので、記録で残存を判定する。
+        PolicyData data = PolicyData.getOrCreate(world);
+        for (UUID id : data.raiders(owner)) {
+            Entity entity = world.getEntity(id);
+            if (entity != null && !(entity.isAlive() && hasRaidTag(entity)
+                    && entity.getCommandTags().contains(tag))) {
+                data.removeRaider(id);
+            }
+        }
+        return !data.raiders(owner).isEmpty();
     }
 
     private static void grantReward(ServerWorld world, ServerPlayerEntity king,
