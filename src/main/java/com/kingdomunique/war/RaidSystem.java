@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.ItemStack;
@@ -19,12 +20,15 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** 7日目の夜に王国領土へ迫る大襲撃と、朝の防衛褒賞。 */
@@ -37,6 +41,16 @@ public final class RaidSystem {
     /** 出現直後の敵をエンティティとして登録させるため、国境のチャンクを短時間だけ読み込んでおく。 */
     private static final ChunkTicketType<ChunkPos> RAID_SPAWN_TICKET =
             ChunkTicketType.create("kingdomunique_raid_spawn", Comparator.comparingLong(ChunkPos::toLong), 200);
+    /** 進軍中の敵の周囲を動ける状態で読み込んでおく。進軍の更新ごとに延長される。 */
+    private static final ChunkTicketType<ChunkPos> RAID_MARCH_TICKET =
+            ChunkTicketType.create("kingdomunique_raid_march", Comparator.comparingLong(ChunkPos::toLong), 60);
+    private static final int MARCH_INTERVAL = 20;
+    /** 半径3で、敵のいるチャンクと隣接チャンクがエンティティ処理される。 */
+    private static final int MARCH_TICKET_RADIUS = 3;
+    private static final double MARCH_STEP = 16.0D;
+    private static final double MARCH_ARRIVE_DISTANCE = 12.0D;
+    /** 王の再ログイン時などに、未ロードになった敵を読み込み直すための最後の位置。 */
+    private static final Map<UUID, Map<UUID, ChunkPos>> LAST_RAIDER_CHUNKS = new HashMap<>();
 
     private RaidSystem() {
     }
@@ -63,6 +77,18 @@ public final class RaidSystem {
                 || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER;
         if (!stillInWorld || !hasRaidTag(entity)) {
             data.removeRaider(entity.getUuid());
+            return;
+        }
+        // 王の不在中に他のプレイヤーの近くで保存された場合も、その位置から読み込み直せるようにする。
+        for (String t : entity.getCommandTags()) {
+            if (t.startsWith("ku_raid_")) {
+                try {
+                    UUID owner = UUID.fromString(t.substring("ku_raid_".length()));
+                    LAST_RAIDER_CHUNKS.computeIfAbsent(owner, k -> new HashMap<>())
+                            .put(entity.getUuid(), entity.getChunkPos());
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
         }
     }
 
@@ -89,6 +115,9 @@ public final class RaidSystem {
             if (raidDay && night && state.lastRaidDay() != (int) day && !state.raidActive()) {
                 spawnRaid(world, king, (int) day, data, state);
                 continue;
+            }
+            if (state.raidActive() && world.getTime() % MARCH_INTERVAL == 0L) {
+                marchRaiders(world, king.getUuid());
             }
             if (state.raidActive() && timeOfDay < MORNING_END && !hasLivingRaiders(world, king.getUuid())) {
                 grantReward(world, king, data, state);
@@ -141,6 +170,14 @@ public final class RaidSystem {
                 mob.refreshPositionAndAngles(x + 0.5D, y + lift, z + 0.5D,
                         (float) (angle + Math.PI), 0.0F);
             }
+            // 武器などの初期装備を付ける（クロスボウのないピリジャーは村人を見つけても攻撃できず立ち止まる）。
+            mob.initialize(world, world.getLocalDifficulty(mob.getBlockPos()), SpawnReason.EVENT, null);
+            // 増援は襲撃軍として記録されないので、呼ばせない（初期化前と同じく増援なし）。
+            var reinforcements = mob.getAttributeInstance(EntityAttributes.ZOMBIE_SPAWN_REINFORCEMENTS);
+            if (reinforcements != null) {
+                reinforcements.clearModifiers();
+                reinforcements.setBaseValue(0.0D);
+            }
             mob.addCommandTag(tag);
             mob.setPersistent();
             strengthen(mob, power);
@@ -156,7 +193,53 @@ public final class RaidSystem {
                 Text.literal("§c§l【大襲撃】§r 第" + day + "日、"
                         + king.getName().getString() + " の王国の国境へ襲撃軍（" + spawned
                         + "体）が迫っている！"), false);
-        king.sendMessage(Text.literal("§c[大襲撃] 領土外周の敵を全滅させ、朝まで持ちこたえよ！"), false);
+        king.sendMessage(Text.literal("§c[大襲撃] 襲撃軍が国境から王国の中心へ進軍してくる。敵を全滅させ、朝まで持ちこたえよ！"), false);
+    }
+
+    /** 国境に出た襲撃軍を王国の中心へ進軍させる。標的を見つけた敵はそのまま戦わせる。 */
+    private static void marchRaiders(ServerWorld world, UUID owner) {
+        BlockPos center = KingdomManager.centerOf(world, owner);
+        var tracked = PolicyData.getOrCreate(world).raiders(owner);
+        Map<UUID, ChunkPos> lastChunks = LAST_RAIDER_CHUNKS.computeIfAbsent(owner, k -> new HashMap<>());
+        lastChunks.keySet().retainAll(tracked);
+        if (center == null || tracked.isEmpty()) {
+            LAST_RAIDER_CHUNKS.remove(owner);
+            return;
+        }
+        String tag = raidTag(owner);
+        for (UUID id : tracked) {
+            Entity entity = world.getEntity(id);
+            if (entity == null) {
+                ChunkPos last = lastChunks.get(id);
+                if (last != null) {
+                    world.getChunkManager().addTicket(RAID_MARCH_TICKET, last, MARCH_TICKET_RADIUS, last);
+                }
+                continue;
+            }
+            if (!(entity instanceof MobEntity mob) || !mob.isAlive() || !mob.getCommandTags().contains(tag)) {
+                continue;
+            }
+            ChunkPos chunk = mob.getChunkPos();
+            lastChunks.put(id, chunk);
+            world.getChunkManager().addTicket(RAID_MARCH_TICKET, chunk, MARCH_TICKET_RADIUS, chunk);
+            if (mob.getTarget() != null) {
+                continue;
+            }
+            double dx = center.getX() + 0.5D - mob.getX();
+            double dz = center.getZ() + 0.5D - mob.getZ();
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            if (distance <= MARCH_ARRIVE_DISTANCE) {
+                continue;
+            }
+            // 経路探索の届く距離に収まるよう、中心へ向かう少し先の地表を目的地にする。
+            double step = Math.min(MARCH_STEP, distance);
+            int tx = MathHelper.floor(mob.getX() + dx / distance * step);
+            int tz = MathHelper.floor(mob.getZ() + dz / distance * step);
+            int ty = world.isChunkLoaded(tx >> 4, tz >> 4)
+                    ? world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, tx, tz)
+                    : mob.getBlockY();
+            mob.getNavigation().startMovingTo(tx + 0.5D, ty, tz + 0.5D, 1.0D);
+        }
     }
 
     private static void strengthen(MobEntity mob, double power) {
