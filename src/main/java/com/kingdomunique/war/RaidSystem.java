@@ -77,6 +77,18 @@ public final class RaidSystem {
                 || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER;
         if (!stillInWorld || !hasRaidTag(entity)) {
             data.removeRaider(entity.getUuid());
+            return;
+        }
+        // 王の不在中に他のプレイヤーの近くで保存された場合も、その位置から読み込み直せるようにする。
+        for (String t : entity.getCommandTags()) {
+            if (t.startsWith("ku_raid_")) {
+                try {
+                    UUID owner = UUID.fromString(t.substring("ku_raid_".length()));
+                    LAST_RAIDER_CHUNKS.computeIfAbsent(owner, k -> new HashMap<>())
+                            .put(entity.getUuid(), entity.getChunkPos());
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
         }
     }
 
