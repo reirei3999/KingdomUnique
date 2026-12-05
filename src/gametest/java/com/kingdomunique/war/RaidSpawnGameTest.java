@@ -155,6 +155,8 @@ public final class RaidSpawnGameTest {
                     if (!(raider instanceof net.minecraft.entity.mob.IllagerEntity)) {
                         continue; // 日光で燃える・日陰へ逃げるアンデッドは除く
                     }
+                    context.assertFalse(((net.minecraft.entity.mob.IllagerEntity) raider).getMainHandStack().isEmpty(),
+                            raider.getType().getUntranslatedName() + " must spawn with its weapon");
                     double distance = Math.sqrt(raider.squaredDistanceTo(centerX + 0.5D, raider.getY(), centerZ + 0.5D));
                     context.assertTrue(distance < 74.0D,
                             raider.getType().getUntranslatedName() + " did not march toward the center, still "

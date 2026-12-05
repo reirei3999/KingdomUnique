@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
+import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.ItemStack;
@@ -157,6 +158,8 @@ public final class RaidSystem {
                 mob.refreshPositionAndAngles(x + 0.5D, y + lift, z + 0.5D,
                         (float) (angle + Math.PI), 0.0F);
             }
+            // 武器などの初期装備を付ける（クロスボウのないピリジャーは村人を見つけても攻撃できず立ち止まる）。
+            mob.initialize(world, world.getLocalDifficulty(mob.getBlockPos()), SpawnReason.EVENT, null);
             mob.addCommandTag(tag);
             mob.setPersistent();
             strengthen(mob, power);
