@@ -50,27 +50,50 @@ public final class KingdomRelicsGameTest {
         var zombie = context.spawnMob(EntityType.ZOMBIE, new BlockPos(2, 2, 2));
         var ally = context.spawnMob(EntityType.ZOMBIE, new BlockPos(3, 2, 2));
         ally.addCommandTag("allied_mob");
+        var soldier = context.spawnMob(EntityType.VILLAGER, new BlockPos(2, 2, 3));
+        ((CitizenVillager) soldier).ku$setOwnerUuid(visitor.getUuid().toString());
+        ((CitizenVillager) soldier).ku$setRole(CitizenVillager.ROLE_SOLDIER);
+        var farmer = context.spawnMob(EntityType.VILLAGER, new BlockPos(3, 2, 3));
+        ((CitizenVillager) farmer).ku$setOwnerUuid(visitor.getUuid().toString());
+        ((CitizenVillager) farmer).ku$setRole(CitizenVillager.ROLE_FARMER);
+        var hero = context.spawnMob(ModEntities.HERO, new BlockPos(1, 2, 2));
+        hero.setOwnerUuid(visitor.getUuid());
+        hero.setHeroClass(HeroClass.KNIGHT);
+        var assassin = context.spawnMob(ModEntities.HERO, new BlockPos(2, 2, 1));
+        assassin.setOwnerUuid(visitor.getUuid());
+        assassin.setHeroClass(HeroClass.ASSASSIN);
         try {
             world.onPlayerConnected(visitor);
             context.assertTrue(ContentRegistry.idsOf(ContentRegistry.Kind.RELIC).containsAll(
                     Set.of(RelicRegistry.CRYSTAL, RelicRegistry.COMPASS, RelicRegistry.GUARDIAN_EGG)),
                     "All three relics must be in the existing relic pool");
-            context.assertEquals(KingdomRelicEffects.survey(world, player), 2,
-                    "The hostile mob and non-allied player both trigger alerts");
-            context.assertTrue(zombie.hasStatusEffect(StatusEffects.GLOWING), "Hostile intruder glows");
+            context.assertEquals(KingdomRelicEffects.survey(world, player), 0,
+                    "No alerts for neutral players, soldiers, heroes, or hostile mobs");
+            context.assertFalse(zombie.hasStatusEffect(StatusEffects.GLOWING), "Hostile mob does not glow");
             context.assertFalse(ally.hasStatusEffect(StatusEffects.GLOWING), "Allied mob does not glow");
-            context.assertTrue(visitor.hasStatusEffect(StatusEffects.GLOWING), "Non-allied player glows by default");
+            context.assertFalse(visitor.hasStatusEffect(StatusEffects.GLOWING), "Neutral player does not glow");
+            context.assertFalse(soldier.hasStatusEffect(StatusEffects.GLOWING), "Neutral soldier does not glow");
+            context.assertFalse(hero.hasStatusEffect(StatusEffects.GLOWING), "Neutral hero does not glow");
             Warfare.setAlly(player, visitor);
-            visitor.removeStatusEffect(StatusEffects.GLOWING);
-            context.assertEquals(KingdomRelicEffects.survey(world, player), 0, "No alert for an allied player");
+            context.assertEquals(KingdomRelicEffects.survey(world, player), 0,
+                    "No alerts for allied players, soldiers, or heroes");
             context.assertFalse(visitor.hasStatusEffect(StatusEffects.GLOWING), "Allied player does not glow");
+            context.assertFalse(soldier.hasStatusEffect(StatusEffects.GLOWING), "Allied soldier does not glow");
+            context.assertFalse(hero.hasStatusEffect(StatusEffects.GLOWING), "Allied hero does not glow");
             Warfare.declareWar(player, visitor);
-            context.assertEquals(KingdomRelicEffects.survey(world, player), 1, "War enemy triggers an alert");
-            context.assertTrue(visitor.hasStatusEffect(StatusEffects.GLOWING), "War enemy glows");
+            context.assertEquals(KingdomRelicEffects.survey(world, player), 3,
+                    "Only the war enemy's player, soldier, and knight trigger alerts");
+            context.assertTrue(visitor.hasStatusEffect(StatusEffects.GLOWING), "Enemy player glows");
+            context.assertTrue(soldier.hasStatusEffect(StatusEffects.GLOWING), "Enemy soldier glows");
+            context.assertTrue(hero.hasStatusEffect(StatusEffects.GLOWING), "Enemy hero glows");
+            context.assertFalse(assassin.hasStatusEffect(StatusEffects.GLOWING), "Enemy assassin does not glow");
+            context.assertFalse(farmer.hasStatusEffect(StatusEffects.GLOWING), "Enemy farmer does not glow");
             context.assertEquals(KingdomRelicEffects.survey(world, player), 0, "No repeated alert while inside");
-            zombie.refreshPositionAndAngles(center.add(8, 0, 0), 0, 0);
+            visitor.removeStatusEffect(StatusEffects.GLOWING);
+            visitor.refreshPositionAndAngles(center.add(3, 0, 3), 0, 0);
             context.assertEquals(KingdomRelicEffects.survey(world, player), 0, "No alerts from outside");
-            zombie.refreshPositionAndAngles(center, 0, 0);
+            context.assertFalse(visitor.hasStatusEffect(StatusEffects.GLOWING), "Player outside territory does not glow");
+            visitor.refreshPositionAndAngles(center, 0, 0);
             context.assertEquals(KingdomRelicEffects.survey(world, player), 1, "Re-entry triggers another alert");
             context.complete();
         } finally {
