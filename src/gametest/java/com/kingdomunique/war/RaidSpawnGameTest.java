@@ -39,7 +39,6 @@ public final class RaidSpawnGameTest {
                 centerX, centerZ, 0, 10, 0, false, 0, true, 100, true, ""));
         PolicyData policies = PolicyData.getOrCreate(world);
         List<Entity> raiders = new ArrayList<>();
-        java.util.Map<UUID, Entity> spawnedRaiders = new java.util.HashMap<>();
         try {
             var spawn = RaidSystem.class.getDeclaredMethod("spawnRaid", ServerWorld.class,
                     ServerPlayerEntity.class, int.class, PolicyData.class, PolicyData.PolicyState.class);
@@ -48,26 +47,15 @@ public final class RaidSpawnGameTest {
 
             context.assertTrue(policies.raiders(king.getUuid()).size() == 4,
                     "Expected 4 tracked raiders, got " + policies.raiders(king.getUuid()).size());
-            for (UUID id : policies.raiders(king.getUuid())) {
-                spawnedRaiders.put(id, world.getEntity(id));
-            }
         } catch (Exception e) {
             cleanup(policies, kingdoms, king, raiders);
             throw e;
         }
-        context.waitAndRun(20L, () -> {
+        // 出現先のチャンクのエンティティ読み込みは非同期なので、敵がワールドに現れるまで待つ（遅いCIでは20tickを超える）。
+        whenRaidersLoaded(context, world, policies, king.getUuid(), 150L, () -> {
             try {
                 for (UUID id : policies.raiders(king.getUuid())) {
-                    Entity raider = world.getEntity(id);
-                    Entity spawnedRaider = spawnedRaiders.get(id);
-                    context.assertTrue(raider != null, "Every tracked raider must be in the world: "
-                            + (spawnedRaider == null ? "not found after spawning"
-                            : spawnedRaider.getType() + " at " + spawnedRaider.getBlockPos()
-                            + " removed=" + spawnedRaider.getRemovalReason()
-                            + " chunkLoaded=" + world.isChunkLoaded(spawnedRaider.getChunkPos().x,
-                                    spawnedRaider.getChunkPos().z)
-                            + " vehicle=" + spawnedRaider.getVehicle()));
-                    raiders.add(raider);
+                    raiders.add(world.getEntity(id));
                 }
                 for (Entity raider : raiders) {
                     int surface = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
@@ -187,6 +175,17 @@ public final class RaidSpawnGameTest {
         policies.setRaiders(king.getUuid(), List.of());
         policies.put(king.getUuid(), policies.getOrCreate(king.getUuid()).withReward());
         kingdoms.remove(king.getUuid());
+    }
+
+    private static void whenRaidersLoaded(TestContext context, ServerWorld world, PolicyData policies,
+                                          UUID owner, long ticksLeft, Runnable then) {
+        boolean loaded = policies.raiders(owner).stream().allMatch(id -> world.getEntity(id) != null);
+        if (loaded) {
+            then.run();
+            return;
+        }
+        context.assertTrue(ticksLeft > 0L, "Every tracked raider must be in the world");
+        context.waitAndRun(1L, () -> whenRaidersLoaded(context, world, policies, owner, ticksLeft - 1L, then));
     }
 
     private static ServerPlayerEntity player(ServerWorld world) {
