@@ -136,6 +136,11 @@ public final class RaidSystem {
             }
             mob.refreshPositionAndAngles(x + 0.5D, y, z + 0.5D,
                     (float) (angle + Math.PI), 0.0F);
+            // 高さマップは葉を無視するので、低い枝などに埋まる場合は空きのある高さまで持ち上げる。
+            for (int lift = 1; lift <= 16 && !world.isSpaceEmpty(mob); lift++) {
+                mob.refreshPositionAndAngles(x + 0.5D, y + lift, z + 0.5D,
+                        (float) (angle + Math.PI), 0.0F);
+            }
             mob.addCommandTag(tag);
             mob.setPersistent();
             strengthen(mob, power);
