@@ -163,7 +163,8 @@ public final class AbilityDescriptions {
                     "・王国の人口増加速度が1.5倍"
             };
             case RelicRegistry.CRYSTAL -> new String[]{
-                    "・自国領内に戦争相手のプレイヤーや敵対Mobが入ると通知し、領内にいる間は発光表示する"
+                    "・戦争中の国のプレイヤー・兵士・英雄（刺客を除く）が自国領内に入ると通知する",
+                    "・検知した侵入者は領内にいる間、発光表示する"
             };
             case RelicRegistry.COMPASS -> new String[]{
                     "・/ku recall で自国の拠点に帰還する（ゲーム内の1日につき1回）"

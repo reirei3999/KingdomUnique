@@ -82,7 +82,7 @@ public final class UniqueLoreRegistry {
             case "chalice_of_abundance", "banner_of_victory", "sages_blueprint", "golden_scale",
                  "ward_stone", "cradle_of_prosperity" -> "王国パッシブ（所持で常時発動）";
             case "phoenix_feather" -> "致命傷時に1日1回発動";
-            case RelicRegistry.CRYSTAL -> "敵が領内へ侵入すると発動";
+            case RelicRegistry.CRYSTAL -> "戦争中の国のプレイヤー・兵士・英雄（刺客を除く）が領内に入ると発動";
             case RelicRegistry.COMPASS -> "/ku recall で1日1回発動";
             case RelicRegistry.GUARDIAN_EGG -> "王国パッシブ（倒されると翌日に復活）";
             case "artisans_hammer" -> "一定間隔で自動生産";

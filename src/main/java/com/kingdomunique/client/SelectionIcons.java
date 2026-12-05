@@ -84,7 +84,7 @@ public final class SelectionIcons {
             case "artisans_hammer" -> new String[]{"30秒ごと12%でエンチャント本を生成"};
             case "blade_of_slaughter" -> new String[]{"専用剣を付与", "中立・敵対Mob撃破で攻撃力上昇"};
             case "cradle_of_prosperity" -> new String[]{"人口増加1.5倍"};
-            case RelicRegistry.CRYSTAL -> new String[]{"領内への侵入を通知・発光表示"};
+            case RelicRegistry.CRYSTAL -> new String[]{"戦争中の国からの侵入を通知・発光表示", "対象：プレイヤー・兵士・英雄（刺客を除く）"};
             case RelicRegistry.COMPASS -> new String[]{"1日1回 /ku recall で帰還"};
             case RelicRegistry.GUARDIAN_EGG -> new String[]{"守護獣1体を召喚", "倒されると翌日復活"};
             case "berserker_mask" -> new String[]{"与ダメージ1.6倍", "自然回復不可"};

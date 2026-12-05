@@ -1,11 +1,15 @@
 package com.kingdomunique.effect;
 
 import com.kingdomunique.data.WorldUniqueData;
+import com.kingdomunique.entity.CitizenVillager;
+import com.kingdomunique.entity.HeroClass;
+import com.kingdomunique.entity.HeroEntity;
 import com.kingdomunique.entity.KingdomGuardianEntity;
 import com.kingdomunique.entity.ModEntities;
 import com.kingdomunique.kingdom.KingdomData;
 import com.kingdomunique.kingdom.KingdomManager;
 import com.kingdomunique.registry.RelicRegistry;
+import com.kingdomunique.war.KingdomDiplomacyState;
 import com.kingdomunique.war.KingdomWarTargetHelper;
 import com.kingdomunique.world.PlayerSpawnData;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -88,9 +92,10 @@ public final class KingdomRelicEffects {
         Set<UUID> present = new HashSet<>();
         int arrivals = 0;
         Text first = null;
+        KingdomDiplomacyState diplomacy = KingdomDiplomacyState.get(world);
         for (LivingEntity intruder : world.getEntitiesByClass(LivingEntity.class, area,
-                entity -> (entity instanceof ServerPlayerEntity || isHostileMob(entity))
-                        && isTerritoryEnemy(world, player, owner, entity))) {
+                entity -> diplomacy.isAtWar(owner, crystalTargetKingdom(entity))
+                        && KingdomManager.isInTerritory(world, owner, entity.getPos()))) {
             present.add(intruder.getUuid());
             intruder.addStatusEffect(new StatusEffectInstance(StatusEffects.GLOWING, GLOW_TICKS,
                     0, false, false, false));
@@ -107,6 +112,20 @@ public final class KingdomRelicEffects {
             player.sendMessage(message(key, first, arrivals - 1).formatted(Formatting.AQUA), false);
         }
         return arrivals;
+    }
+
+    private static UUID crystalTargetKingdom(LivingEntity candidate) {
+        if (!candidate.isAlive()) {
+            return null;
+        }
+        if (candidate instanceof ServerPlayerEntity player) {
+            return player.isCreative() || player.isSpectator() ? null : player.getUuid();
+        }
+        if (candidate instanceof HeroEntity hero && hero.getHeroClass() != HeroClass.ASSASSIN
+                || candidate instanceof CitizenVillager citizen && CitizenVillager.ROLE_SOLDIER.equals(citizen.ku$getRole())) {
+            return KingdomWarTargetHelper.getOwnerUuid(candidate);
+        }
+        return null;
     }
 
     public static boolean isTerritoryEnemy(ServerWorld world, LivingEntity defender, UUID owner,
