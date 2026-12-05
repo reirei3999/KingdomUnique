@@ -39,6 +39,7 @@ public final class RaidSpawnGameTest {
                 centerX, centerZ, 0, 10, 0, false, 0, true, 100, true, ""));
         PolicyData policies = PolicyData.getOrCreate(world);
         List<Entity> raiders = new ArrayList<>();
+        java.util.Map<UUID, Entity> spawnedRaiders = new java.util.HashMap<>();
         try {
             var spawn = RaidSystem.class.getDeclaredMethod("spawnRaid", ServerWorld.class,
                     ServerPlayerEntity.class, int.class, PolicyData.class, PolicyData.PolicyState.class);
@@ -47,6 +48,9 @@ public final class RaidSpawnGameTest {
 
             context.assertTrue(policies.raiders(king.getUuid()).size() == 4,
                     "Expected 4 tracked raiders, got " + policies.raiders(king.getUuid()).size());
+            for (UUID id : policies.raiders(king.getUuid())) {
+                spawnedRaiders.put(id, world.getEntity(id));
+            }
         } catch (Exception e) {
             cleanup(policies, kingdoms, king, raiders);
             throw e;
@@ -55,7 +59,14 @@ public final class RaidSpawnGameTest {
             try {
                 for (UUID id : policies.raiders(king.getUuid())) {
                     Entity raider = world.getEntity(id);
-                    context.assertTrue(raider != null, "Every tracked raider must be in the world");
+                    Entity spawnedRaider = spawnedRaiders.get(id);
+                    context.assertTrue(raider != null, "Every tracked raider must be in the world: "
+                            + (spawnedRaider == null ? "not found after spawning"
+                            : spawnedRaider.getType() + " at " + spawnedRaider.getBlockPos()
+                            + " removed=" + spawnedRaider.getRemovalReason()
+                            + " chunkLoaded=" + world.isChunkLoaded(spawnedRaider.getChunkPos().x,
+                                    spawnedRaider.getChunkPos().z)
+                            + " vehicle=" + spawnedRaider.getVehicle()));
                     raiders.add(raider);
                 }
                 for (Entity raider : raiders) {
