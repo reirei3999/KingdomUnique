@@ -106,6 +106,69 @@ public final class RaidSpawnGameTest {
         });
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "raid_march", tickLimit = 700)
+    public void raidersMarchFromBorderTowardKingdomCenter(TestContext context) throws Exception {
+        ServerWorld world = context.getWorld();
+        ServerPlayerEntity king = player(world);
+        BlockPos origin = context.getAbsolutePos(BlockPos.ORIGIN);
+        int centerX = origin.getX() - 6000;
+        int centerZ = origin.getZ() + 6000;
+        context.assertFalse(world.isChunkLoaded(centerX >> 4, centerZ >> 4),
+                "The raid border must start in unloaded chunks");
+
+        KingdomData kingdoms = KingdomData.getOrCreate(world);
+        kingdoms.put(king.getUuid(), new KingdomData.KingdomInfo(
+                centerX, centerZ, 0, 10, 0, false, 0, true, 100, true, ""));
+        PolicyData policies = PolicyData.getOrCreate(world);
+        List<Entity> raiders = new ArrayList<>();
+        var march = RaidSystem.class.getDeclaredMethod("marchRaiders", ServerWorld.class, UUID.class);
+        march.setAccessible(true);
+        try {
+            var spawn = RaidSystem.class.getDeclaredMethod("spawnRaid", ServerWorld.class,
+                    ServerPlayerEntity.class, int.class, PolicyData.class, PolicyData.PolicyState.class);
+            spawn.setAccessible(true);
+            spawn.invoke(null, world, king, 7, policies, policies.getOrCreate(king.getUuid()));
+        } catch (Exception e) {
+            cleanup(policies, kingdoms, king, raiders);
+            throw e;
+        }
+        // 王がオンラインの間の進軍更新（20tickごと）を再現する。
+        context.runAtEveryTick(() -> {
+            if (world.getTime() % 20L == 0L) {
+                try {
+                    march.invoke(null, world, king.getUuid());
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        });
+        // 出現用チケットが切れた後も進軍チケットで動き続け、国境（半径104）から中心へ近づくこと。
+        context.waitAndRun(600L, () -> {
+            try {
+                for (UUID id : policies.raiders(king.getUuid())) {
+                    Entity raider = world.getEntity(id);
+                    context.assertTrue(raider != null, "A marching raider must stay loaded");
+                    raiders.add(raider);
+                }
+                int checked = 0;
+                for (Entity raider : raiders) {
+                    if (!(raider instanceof net.minecraft.entity.mob.IllagerEntity)) {
+                        continue; // 日光で燃える・日陰へ逃げるアンデッドは除く
+                    }
+                    double distance = Math.sqrt(raider.squaredDistanceTo(centerX + 0.5D, raider.getY(), centerZ + 0.5D));
+                    context.assertTrue(distance < 74.0D,
+                            raider.getType().getUntranslatedName() + " did not march toward the center, still "
+                                    + Math.round(distance) + " blocks away");
+                    checked++;
+                }
+                context.assertTrue(checked > 0, "Expected marching illagers, got " + raiders.size() + " raiders");
+            } finally {
+                cleanup(policies, kingdoms, king, raiders);
+            }
+            context.complete();
+        });
+    }
+
     private static void cleanup(PolicyData policies, KingdomData kingdoms, ServerPlayerEntity king, List<Entity> raiders) {
         raiders.forEach(Entity::discard);
         policies.setRaiders(king.getUuid(), List.of());
