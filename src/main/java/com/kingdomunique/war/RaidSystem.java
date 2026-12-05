@@ -172,6 +172,12 @@ public final class RaidSystem {
             }
             // 武器などの初期装備を付ける（クロスボウのないピリジャーは村人を見つけても攻撃できず立ち止まる）。
             mob.initialize(world, world.getLocalDifficulty(mob.getBlockPos()), SpawnReason.EVENT, null);
+            // 増援は襲撃軍として記録されないので、呼ばせない（初期化前と同じく増援なし）。
+            var reinforcements = mob.getAttributeInstance(EntityAttributes.ZOMBIE_SPAWN_REINFORCEMENTS);
+            if (reinforcements != null) {
+                reinforcements.clearModifiers();
+                reinforcements.setBaseValue(0.0D);
+            }
             mob.addCommandTag(tag);
             mob.setPersistent();
             strengthen(mob, power);
