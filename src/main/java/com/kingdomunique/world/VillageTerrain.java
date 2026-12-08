@@ -17,6 +17,7 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.world.Heightmap;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 final class VillageTerrain {
     static final int STRUCTURE_CLEARANCE = 48;
@@ -58,6 +59,11 @@ final class VillageTerrain {
 
     static BlockPos findPlot(ServerWorld world, int x, int z, int width, int depth, int radius,
                              List<BlockBox> occupied) {
+        return findPlot(world, x, z, width, depth, radius, occupied, box -> true);
+    }
+
+    static BlockPos findPlot(ServerWorld world, int x, int z, int width, int depth, int radius,
+                             List<BlockBox> occupied, Predicate<BlockBox> filter) {
         for (int r = 0; r <= radius; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
@@ -71,7 +77,7 @@ final class VillageTerrain {
                         continue;
                     }
                     BlockPos plot = plot(world, minX, minZ, width, depth);
-                    if (plot != null) {
+                    if (plot != null && filter.test(footprint(plot, width, depth))) {
                         return plot;
                     }
                 }
