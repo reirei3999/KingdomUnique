@@ -9,6 +9,7 @@ import net.minecraft.component.type.AttributeModifiersComponent;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.mob.HostileEntity;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
@@ -90,7 +91,7 @@ public final class SoldierCombatHandler {
             if (distSq <= 10.24D) {
                 if (attackTick) {
                     soldier.swingHand(Hand.MAIN_HAND);
-                    target.damage(world.getDamageSources().mobAttack(soldier), calculateWeaponDamage(weapon));
+                    target.damage(world.getDamageSources().mobAttack(soldier), calculateMeleeDamage(soldier, weapon));
                 }
             } else {
                 soldier.getNavigation().startMovingTo(target, PURSUIT_SPEED);
@@ -115,6 +116,11 @@ public final class SoldierCombatHandler {
         double factor = weapon.getItem() instanceof RangedWeaponItem
                 ? EnhancementUtil.multiplier(EnhancementUtil.getLevel(weapon)) : 1.0D;
         return (float) Math.max(2.0D, damage * factor);
+    }
+
+    public static float calculateMeleeDamage(VillagerEntity soldier, ItemStack weapon) {
+        var strength = soldier.getStatusEffect(StatusEffects.STRENGTH);
+        return calculateWeaponDamage(weapon) + (strength == null ? 0 : 3 * (strength.getAmplifier() + 1));
     }
 
     /** 弓・クロスボウ・トライデントの射撃（強化倍率を威力へ反映）。 */

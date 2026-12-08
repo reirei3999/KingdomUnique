@@ -1,5 +1,7 @@
 package com.kingdomunique.war;
 
+import com.kingdomunique.entity.CitizenVillager;
+import com.kingdomunique.item.unique.UniqueWeaponTriggers;
 import com.kingdomunique.kingdom.KingdomData;
 import com.kingdomunique.kingdom.KingdomManager;
 import com.kingdomunique.kingdom.PolicyData;
@@ -10,6 +12,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.mob.MobEntity;
+import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.server.MinecraftServer;
@@ -129,6 +132,19 @@ public final class RaidSystem {
         return "ku_raid_" + owner.toString();
     }
 
+    public static void onCitizenDeath(ServerWorld world, VillagerEntity villager) {
+        UUID owner = KingdomWarTargetHelper.getOwnerUuid(villager);
+        if (!(villager instanceof CitizenVillager citizen)
+                || owner == null || !owner.toString().equals(citizen.ku$getOwnerUuid())) {
+            return;
+        }
+        PolicyData data = PolicyData.getOrCreate(world.getServer().getOverworld());
+        PolicyData.PolicyState state = data.get(owner);
+        if (state != null && state.raidActive() && state.casualtyFreeRaid()) {
+            data.put(owner, state.withRaidCasualty());
+        }
+    }
+
     private static void spawnRaid(ServerWorld world, ServerPlayerEntity king, int day,
                                   PolicyData data, PolicyData.PolicyState state) {
         BlockPos center = KingdomManager.centerOf(world, king.getUuid());
@@ -188,7 +204,8 @@ public final class RaidSystem {
         }
 
         data.setRaiders(king.getUuid(), raiderIds);
-        data.put(king.getUuid(), state.withRaid(true, day));
+        var started = state.withRaid(true, day);
+        data.put(king.getUuid(), spawned == 0 ? started.withRaidCasualty() : started);
         world.getServer().getPlayerManager().broadcast(
                 Text.literal("§c§l【大襲撃】§r 第" + day + "日、"
                         + king.getName().getString() + " の王国の国境へ襲撃軍（" + spawned
@@ -295,6 +312,9 @@ public final class RaidSystem {
             king.giveItemStack(new ItemStack(Items.ENCHANTED_BOOK, books));
         }
         data.put(king.getUuid(), state.withReward());
+        if (state.casualtyFreeRaid()) {
+            UniqueWeaponTriggers.onCasualtyFreeGreatRaidWon(king);
+        }
 
         world.getServer().getPlayerManager().broadcast(
                 Text.literal("§6§l【防衛成功】§r " + king.getName().getString()

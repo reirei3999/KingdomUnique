@@ -43,6 +43,8 @@
     "TrishulaDamageMixin",
     "StormRaidMixin",
     "UniqueWeaponMixin",
+    "GleipnirMovementMixin",
+    "GleipnirPlayerMoveMixin",
     "VaultUnlockMixin",
     "VillagerBreedTaskMixin",
     "VillagerProfessionMixin",

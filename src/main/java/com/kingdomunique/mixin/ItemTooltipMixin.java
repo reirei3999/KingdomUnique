@@ -101,6 +101,10 @@ public abstract class ItemTooltipMixin {
     }
 
     private static void appendUniqueWeapon(List<Text> tooltip, String id, ItemStack stack) {
+        if (com.kingdomunique.item.unique.UniqueWeapons.isKingdomWeapon(id)) {
+            com.kingdomunique.item.unique.UniqueWeapons.appendKingdomWeaponTooltip(tooltip, id);
+            return;
+        }
         tooltip.add(Text.literal(""));
         tooltip.add(Text.literal("【神話級ユニーク武器】").formatted(Formatting.GOLD, Formatting.BOLD));
         tooltip.add(Text.literal(flavor(id)).formatted(Formatting.GRAY, Formatting.ITALIC));

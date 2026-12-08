@@ -1,6 +1,7 @@
 package com.kingdomunique.entity;
 
 import com.kingdomunique.KingdomUniqueMod;
+import com.kingdomunique.item.unique.FragarachBoltEntity;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.SpawnGroup;
@@ -31,6 +32,15 @@ public final class ModEntities {
                     .maxTrackingRange(10)
                     .build("kingdom_guardian")
     );
+
+    public static final EntityType<FragarachBoltEntity> FRAGARACH_BOLT = Registry.register(
+            Registries.ENTITY_TYPE, Identifier.of(KingdomUniqueMod.MOD_ID, "fragarach_bolt"),
+            EntityType.Builder.<FragarachBoltEntity>create(FragarachBoltEntity::new, SpawnGroup.MISC)
+                    .dimensions(0.25F, 0.25F)
+                    .maxTrackingRange(4)
+                    .trackingTickInterval(1)
+                    .disableSaving()
+                    .build("fragarach_bolt"));
 
     private static boolean initialized = false;
 
