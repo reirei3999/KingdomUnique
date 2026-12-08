@@ -12,6 +12,7 @@ import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ChunkTicketType;
@@ -49,8 +50,16 @@ public final class RaidSystem {
     private static final int MARCH_TICKET_RADIUS = 3;
     private static final double MARCH_STEP = 16.0D;
     private static final double MARCH_ARRIVE_DISTANCE = 12.0D;
+    /** この回数の進軍更新（1回20tick）のあいだ中心へ近づけなかった敵は、先の地表へ移す。 */
+    private static final int MARCH_STALL_LIMIT = 8;
+    private static final double MARCH_PROGRESS = 1.0D;
     /** 王の再ログイン時などに、未ロードになった敵を読み込み直すための最後の位置。 */
     private static final Map<UUID, Map<UUID, ChunkPos>> LAST_RAIDER_CHUNKS = new HashMap<>();
+    /** 敵ごとの中心への最短距離と、それ以来近づけていない進軍更新の回数。 */
+    private static final Map<UUID, Map<UUID, MarchProgress>> MARCH_PROGRESS_BY_OWNER = new HashMap<>();
+
+    private record MarchProgress(double bestDistance, int stalled) {
+    }
 
     private RaidSystem() {
     }
@@ -202,8 +211,11 @@ public final class RaidSystem {
         var tracked = PolicyData.getOrCreate(world).raiders(owner);
         Map<UUID, ChunkPos> lastChunks = LAST_RAIDER_CHUNKS.computeIfAbsent(owner, k -> new HashMap<>());
         lastChunks.keySet().retainAll(tracked);
+        Map<UUID, MarchProgress> progress = MARCH_PROGRESS_BY_OWNER.computeIfAbsent(owner, k -> new HashMap<>());
+        progress.keySet().retainAll(tracked);
         if (center == null || tracked.isEmpty()) {
             LAST_RAIDER_CHUNKS.remove(owner);
+            MARCH_PROGRESS_BY_OWNER.remove(owner);
             return;
         }
         String tag = raidTag(owner);
@@ -223,13 +235,27 @@ public final class RaidSystem {
             lastChunks.put(id, chunk);
             world.getChunkManager().addTicket(RAID_MARCH_TICKET, chunk, MARCH_TICKET_RADIUS, chunk);
             if (mob.getTarget() != null) {
+                progress.remove(id);
                 continue;
             }
             double dx = center.getX() + 0.5D - mob.getX();
             double dz = center.getZ() + 0.5D - mob.getZ();
             double distance = Math.sqrt(dx * dx + dz * dz);
             if (distance <= MARCH_ARRIVE_DISTANCE) {
+                progress.remove(id);
                 continue;
+            }
+            // 木の上や建物の前など経路が見つからない場所で止まった敵は、先の地表へ移して進軍を続けさせる。
+            MarchProgress last = progress.get(id);
+            if (last == null || distance < last.bestDistance() - MARCH_PROGRESS) {
+                progress.put(id, new MarchProgress(distance, 0));
+            } else if (last.stalled() + 1 >= MARCH_STALL_LIMIT) {
+                progress.remove(id);
+                if (moveAhead(world, mob, dx / distance, dz / distance, distance)) {
+                    continue;
+                }
+            } else {
+                progress.put(id, new MarchProgress(last.bestDistance(), last.stalled() + 1));
             }
             // 経路探索の届く距離に収まるよう、中心へ向かう少し先の地表を目的地にする。
             double step = Math.min(MARCH_STEP, distance);
@@ -240,6 +266,38 @@ public final class RaidSystem {
                     : mob.getBlockY();
             mob.getNavigation().startMovingTo(tx + 0.5D, ty, tz + 0.5D, 1.0D);
         }
+    }
+
+    /** 中心へ向かう先で、葉や水の上でなく体の収まる地表へ敵を移す。移せたら true。 */
+    private static boolean moveAhead(ServerWorld world, MobEntity mob, double dirX, double dirZ, double distance) {
+        double maxStep = Math.min(MARCH_STEP, distance - MARCH_ARRIVE_DISTANCE / 2.0D);
+        for (double step = maxStep; step >= 4.0D; step -= 4.0D) {
+            for (double side : new double[] {0.0D, 4.0D, -4.0D, 8.0D, -8.0D}) {
+                int x = MathHelper.floor(mob.getX() + dirX * step - dirZ * side);
+                int z = MathHelper.floor(mob.getZ() + dirZ * step + dirX * side);
+                if (!world.isChunkLoaded(x >> 4, z >> 4)) {
+                    continue;
+                }
+                int y = world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z);
+                BlockPos ground = new BlockPos(x, y - 1, z);
+                var below = world.getBlockState(ground);
+                if (below.isIn(BlockTags.LEAVES) || !below.getFluidState().isEmpty()
+                        || !below.isSideSolidFullSquare(world, ground, net.minecraft.util.math.Direction.UP)) {
+                    continue;
+                }
+                double fromX = mob.getX();
+                double fromY = mob.getY();
+                double fromZ = mob.getZ();
+                mob.refreshPositionAndAngles(x + 0.5D, y, z + 0.5D, mob.getYaw(), mob.getPitch());
+                if (world.isSpaceEmpty(mob)) {
+                    mob.getNavigation().stop();
+                    mob.fallDistance = 0.0F;
+                    return true;
+                }
+                mob.refreshPositionAndAngles(fromX, fromY, fromZ, mob.getYaw(), mob.getPitch());
+            }
+        }
+        return false;
     }
 
     private static void strengthen(MobEntity mob, double power) {
