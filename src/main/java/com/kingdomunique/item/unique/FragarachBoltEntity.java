@@ -1,19 +1,26 @@
 package com.kingdomunique.item.unique;
 
+import com.kingdomunique.KingdomUniqueMod;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.damage.DamageType;
 import net.minecraft.entity.projectile.thrown.ThrownItemEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.Items;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.EntityHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 public final class FragarachBoltEntity extends ThrownItemEntity {
+    private static final RegistryKey<DamageType> BOLT_DAMAGE = RegistryKey.of(RegistryKeys.DAMAGE_TYPE,
+            Identifier.of(KingdomUniqueMod.MOD_ID, "fragarach_bolt"));
     private LivingEntity target;
     private Vec3d launchPosition;
 
@@ -62,7 +69,7 @@ public final class FragarachBoltEntity extends ThrownItemEntity {
     @Override
     protected void onEntityHit(EntityHitResult hit) {
         if (getWorld() instanceof ServerWorld) {
-            hit.getEntity().damage(getDamageSources().thrown(this, getOwner()), 2);
+            hit.getEntity().damage(getDamageSources().create(BOLT_DAMAGE, this, getOwner()), 2);
         }
     }
 

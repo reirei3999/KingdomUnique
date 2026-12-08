@@ -165,6 +165,31 @@ public final class KingdomMythicWeaponsGameTest {
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = BATCH)
+    public void fragarachBoltDamagesTheOnlyEnemyAfterMelee(TestContext context) {
+        var holder = new TestKing(context, 2.5, 2.5);
+        holder.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE).setBaseValue(7);
+        var target = context.spawnMob(EntityType.HUSK, 2, 1, 4);
+        target.setAiDisabled(true);
+        target.getAttributeInstance(EntityAttributes.GENERIC_ARMOR).setBaseValue(0);
+        holder.setStackInHand(Hand.MAIN_HAND, new ItemStack(UniqueWeapons.FRAGARACH));
+        holder.attack(target);
+        float healthAfterMelee = target.getHealth();
+        context.assertTrue(healthAfterMelee < target.getMaxHealth() && target.timeUntilRegen > 10,
+                "The melee attack must leave the only target in its hit cooldown");
+        var bolts = context.getWorld().getEntitiesByClass(FragarachBoltEntity.class, holder.getBoundingBox().expand(12),
+                bolt -> bolt.getOwner() == holder);
+        context.assertEquals(bolts.size(), 1, "The charged hit must launch a bolt");
+        var bolt = bolts.getFirst();
+        for (int i = 0; i < 15 && !bolt.isRemoved(); i++) {
+            bolt.tick();
+        }
+        context.assertTrue(bolt.isRemoved(), "The bolt must reach the target");
+        context.assertEquals(healthAfterMelee - target.getHealth(), 2.0F,
+                "The bolt must deal damage during the melee hit cooldown");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = BATCH)
     public void wardenKillRequiresAncientCityMetadata(TestContext context) {
         var king = new TestKing(context, 2.5, 2.5);
         var world = context.getWorld();
