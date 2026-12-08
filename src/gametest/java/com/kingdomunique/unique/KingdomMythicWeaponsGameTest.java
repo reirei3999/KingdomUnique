@@ -47,6 +47,21 @@ public final class KingdomMythicWeaponsGameTest {
     private static final String BATCH = "kingdom_mythic_weapons";
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = BATCH)
+    public void rejectedGleipnirBindDoesNotUseCooldown(TestContext context) {
+        var holder = new TestKing(context, 3.5, 2.5);
+        var target = context.spawnMob(EntityType.HUSK, 3, 1, 7);
+        target.addStatusEffect(new net.minecraft.entity.effect.StatusEffectInstance(GleipnirItem.BOUND, 100));
+        target.setVelocity(0.3, 0, 0);
+        holder.setStackInHand(Hand.MAIN_HAND, new ItemStack(UniqueWeapons.GLEIPNIR));
+        UniqueWeapons.GLEIPNIR.use(context.getWorld(), holder, Hand.MAIN_HAND);
+        context.assertFalse(holder.getItemCooldownManager().isCoolingDown(UniqueWeapons.GLEIPNIR),
+                "A rejected bind must not consume the cooldown");
+        context.assertEquals(target.getVelocity(), new Vec3d(0.3, 0, 0),
+                "A rejected bind must not change velocity");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = BATCH)
     public void kingdomBuffsExcludeOutsidersAndOriflammeExcludesCivilians(TestContext context) {
         var holder = new TestKing(context, 3.5, 3.5);
         var civilian = context.spawnMob(EntityType.VILLAGER, 3, 1, 4);

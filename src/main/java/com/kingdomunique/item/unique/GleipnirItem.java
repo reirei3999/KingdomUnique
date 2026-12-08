@@ -53,10 +53,12 @@ public final class GleipnirItem extends SwordItem implements UniqueWeapon {
             if (hit == null || !(hit.getEntity() instanceof LivingEntity target)) {
                 return TypedActionResult.pass(stack);
             }
+            if (!target.addStatusEffect(new StatusEffectInstance(BOUND, target instanceof PlayerEntity ? 30 : 60, 0))) {
+                return TypedActionResult.pass(stack);
+            }
             target.stopRiding();
             target.setVelocity(0, Math.min(0, target.getVelocity().y), 0);
             target.velocityModified = true;
-            target.addStatusEffect(new StatusEffectInstance(BOUND, target instanceof PlayerEntity ? 30 : 60, 0));
             holder.getItemCooldownManager().set(this, 600);
         }
         return TypedActionResult.success(stack, world.isClient());
