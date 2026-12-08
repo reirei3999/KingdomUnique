@@ -311,7 +311,8 @@ public final class UniqueWeaponManager {
                 for (LivingEntity nearby : world.getEntitiesByClass(LivingEntity.class,
                         target.getBoundingBox().expand(6.0D),
                         e -> e != player && e != target && e.isAlive() && !e.isSpectator() && e.isAttackable())) {
-                    if (player.isTeammate(nearby) || Warfare.isFriendly(world.getServer(), player, nearby)) {
+                    if (player.isTeammate(nearby) || Warfare.isFriendly(world.getServer(), player, nearby)
+                            || (nearby instanceof net.minecraft.entity.player.PlayerEntity tp && !player.shouldDamagePlayer(tp))) {
                         continue;
                     }
                     boolean nearbyAlive = nearby.isAlive();
