@@ -4,6 +4,7 @@ import com.kingdomunique.kingdom.KingdomData;
 import com.kingdomunique.kingdom.KingdomManager;
 import com.kingdomunique.kingdom.PolicyData;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
@@ -54,6 +55,24 @@ public final class RaidSystem {
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(RaidSystem::onTick);
         ServerEntityEvents.ENTITY_UNLOAD.register(RaidSystem::onEntityUnload);
+        ServerLifecycleEvents.SERVER_STOPPING.register(RaidSystem::onServerStopping);
+    }
+
+    /** 停止時のアンロードは保存の後に起きるので、読み込まれている敵の位置を保存前に記録する（王の不在中に動いた敵も含む）。 */
+    private static void onServerStopping(MinecraftServer server) {
+        ServerWorld overworld = server.getOverworld();
+        if (overworld == null) {
+            return;
+        }
+        PolicyData data = PolicyData.getOrCreate(overworld);
+        if (!data.hasTrackedRaiders()) {
+            return;
+        }
+        for (Entity entity : overworld.iterateEntities()) {
+            if (hasRaidTag(entity)) {
+                data.setRaiderChunk(entity.getUuid(), entity.getChunkPos());
+            }
+        }
     }
 
     /** チャンクごと保存された敵は記録に残し、倒された・離脱した・味方化した敵だけを外す。 */
