@@ -24,7 +24,7 @@ public final class FragarachItem extends SwordItem implements UniqueWeapon {
     public void fire(ServerPlayerEntity holder, Entity meleeTarget) {
         var world = holder.getServerWorld();
         LivingEntity target = world.getEntitiesByClass(LivingEntity.class, holder.getBoundingBox().expand(RANGE),
-                        living -> holder.squaredDistanceTo(living) <= RANGE * RANGE
+                        living -> living.canBeHitByProjectile() && holder.squaredDistanceTo(living) <= RANGE * RANGE
                                 && KingdomWeaponTargets.isEnemy(holder, living) && holder.canSee(living))
                 .stream().min(Comparator.<LivingEntity, Boolean>comparing(living -> living == meleeTarget)
                         .thenComparingDouble(holder::squaredDistanceTo)).orElse(null);

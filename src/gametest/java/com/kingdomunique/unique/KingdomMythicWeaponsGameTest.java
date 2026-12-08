@@ -158,6 +158,35 @@ public final class KingdomMythicWeaponsGameTest {
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = BATCH)
+    public void fragarachHomesPastUnhittableDragon(TestContext context) {
+        var holder = new TestKing(context, 3.5, 2.5);
+        var melee = context.spawnMob(EntityType.HUSK, 3, 1, 4);
+        var distant = context.spawnMob(EntityType.HUSK, 6, 1, 6);
+        distant.getAttributeInstance(EntityAttributes.GENERIC_ARMOR).setBaseValue(0);
+        var dragon = EntityType.ENDER_DRAGON.create(context.getWorld());
+        dragon.setPosition(context.getAbsolute(new Vec3d(1.5, 1, 2.5)));
+        try {
+            context.assertTrue(context.getWorld().spawnEntity(dragon) && holder.canSee(dragon)
+                            && holder.squaredDistanceTo(dragon) < holder.squaredDistanceTo(distant),
+                    "The dragon must be visible and closer than the alternative target");
+            holder.setStackInHand(Hand.MAIN_HAND, new ItemStack(UniqueWeapons.FRAGARACH));
+            holder.attack(melee);
+            var bolts = context.getWorld().getEntitiesByClass(FragarachBoltEntity.class,
+                    holder.getBoundingBox().expand(12), bolt -> bolt.getOwner() == holder);
+            context.assertEquals(bolts.size(), 1, "The charged hit must launch a bolt");
+            var bolt = bolts.getFirst();
+            for (int i = 0; i < 15 && !bolt.isRemoved(); i++) {
+                bolt.tick();
+            }
+            context.assertEquals(distant.getMaxHealth() - distant.getHealth(), 2.0F,
+                    "The bolt must home in on the hittable enemy instead of the dragon");
+        } finally {
+            dragon.discard();
+        }
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = BATCH)
     public void gleipnirTargetsMonstersOutsideHostileEntityHierarchy(TestContext context) {
         var world = context.getWorld();
         for (var type : List.of(EntityType.GHAST, EntityType.SLIME, EntityType.PHANTOM)) {
