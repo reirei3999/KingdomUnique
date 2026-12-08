@@ -7,6 +7,7 @@ import net.minecraft.block.PlantBlock;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.structure.StructurePiece;
 import net.minecraft.structure.StructureStart;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
@@ -41,8 +42,13 @@ final class VillageTerrain {
         for (int cx = minChunkX; cx <= maxChunkX; cx++) {
             for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
                 for (StructureStart start : accessor.getStructureStarts(new ChunkPos(cx, cz), structure -> true)) {
-                    if (start.hasChildren() && start.getBoundingBox().intersects(area)) {
-                        return true;
+                    if (!start.hasChildren()) {
+                        continue;
+                    }
+                    for (StructurePiece piece : start.getChildren()) {
+                        if (piece.getBoundingBox().intersects(area)) {
+                            return true;
+                        }
                     }
                 }
             }

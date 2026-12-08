@@ -809,13 +809,18 @@ public final class VillagePlacementGameTest {
             BlockBox deepBox = new BlockBox(
                     structureOrigin.getX(), center.getY() - 45, structureOrigin.getZ(),
                     structureOrigin.getX() + 12, center.getY() - 25, structureOrigin.getZ() + 12);
+            var deepPiece = new NetherFortressGenerator.Bridge(0, world.random, deepBox, Direction.NORTH);
             var deepStart = new StructureStart(mansion, new ChunkPos(structureOrigin), 0,
-                    new StructurePiecesList(List.of(
-                            new NetherFortressGenerator.Bridge(0, world.random, deepBox, Direction.NORTH))));
+                    new StructurePiecesList(List.of(deepPiece)));
+            deepStart.getBoundingBox();
             accessor.setStructureStart(section, mansion, deepStart, chunk);
             accessor.addStructureReference(section, mansion, new ChunkPos(structureOrigin).toLong(), chunk);
             context.assertTrue(VillageSiteFinder.suitableCenter(world, center.getX(), center.getZ()) != null,
                     "Deep underground structures well below the village must not block placement");
+
+            deepPiece.translate(0, 45, 0);
+            context.assertTrue(VillageSiteFinder.suitableCenter(world, center.getX(), center.getZ()) == null,
+                    "A piece shifted up onto the hill after start bounding box caching must reject the site");
 
             BlockBox surfaceBox = new BlockBox(
                     structureOrigin.getX(), center.getY() - 4, structureOrigin.getZ(),
