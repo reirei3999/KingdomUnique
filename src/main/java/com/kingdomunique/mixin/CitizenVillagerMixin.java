@@ -76,18 +76,47 @@ public abstract class CitizenVillagerMixin implements CitizenVillager {
             return;
         }
         self.setCanPickUpLoot(false);
+        ItemStack stripped = ItemStack.EMPTY;
         if (com.kingdomunique.item.unique.awakening.MythicAwakening.isMythicWeapon(kingdomUnique$lockedWeapon)) {
+            stripped = kingdomUnique$lockedWeapon.copy();
             kingdomUnique$lockedWeapon = ItemStack.EMPTY;
         }
         ItemStack current = self.getEquippedStack(EquipmentSlot.MAINHAND);
         if (com.kingdomunique.item.unique.awakening.MythicAwakening.isMythicWeapon(current)) {
+            if (stripped.isEmpty()) {
+                stripped = current.copy();
+            }
             self.equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
             current = ItemStack.EMPTY;
+        }
+        if (!stripped.isEmpty()) {
+            kingdomUnique$returnMythicWeapon(self, stripped);
         }
         if (!kingdomUnique$lockedWeapon.isEmpty()
                 && !ItemStack.areItemsAndComponentsEqual(current, kingdomUnique$lockedWeapon)) {
             self.equipStack(EquipmentSlot.MAINHAND, kingdomUnique$lockedWeapon.copy());
         }
+    }
+
+    @Unique
+    private void kingdomUnique$returnMythicWeapon(VillagerEntity self, ItemStack stack) {
+        if (self.getWorld() instanceof net.minecraft.server.world.ServerWorld sw
+                && kingdomUnique$ownerUuid != null && !kingdomUnique$ownerUuid.isEmpty()) {
+            try {
+                java.util.UUID ownerId = java.util.UUID.fromString(kingdomUnique$ownerUuid);
+                net.minecraft.server.network.ServerPlayerEntity owner =
+                        sw.getServer().getPlayerManager().getPlayer(ownerId);
+                if (owner != null) {
+                    com.kingdomunique.reward.RewardUtil.deliver(owner, stack);
+                    owner.sendMessage(net.minecraft.text.Text.literal(
+                            "§6[兵士] 兵士は神話武器を装備できないため、武器を返却しました。"), false);
+                    return;
+                }
+            } catch (IllegalArgumentException ignored) {
+                // fall through to drop
+            }
+        }
+        self.dropStack(stack);
     }
 
     @Override
