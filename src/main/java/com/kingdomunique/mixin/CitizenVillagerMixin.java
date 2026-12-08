@@ -107,7 +107,7 @@ public abstract class CitizenVillagerMixin implements CitizenVillager {
                 net.minecraft.server.network.ServerPlayerEntity owner =
                         sw.getServer().getPlayerManager().getPlayer(ownerId);
                 if (owner != null) {
-                    com.kingdomunique.reward.RewardUtil.deliver(owner, stack);
+                    com.kingdomunique.util.RewardUtil.deliver(owner, stack);
                     owner.sendMessage(net.minecraft.text.Text.literal(
                             "§6[兵士] 兵士は神話武器を装備できないため、武器を返却しました。"), false);
                     return;
