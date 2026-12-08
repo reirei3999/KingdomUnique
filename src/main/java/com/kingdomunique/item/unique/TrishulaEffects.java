@@ -1,6 +1,7 @@
 package com.kingdomunique.item.unique;
 
 import com.kingdomunique.item.unique.awakening.MythicAwakening;
+import com.kingdomunique.war.Warfare;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
@@ -8,6 +9,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.DamageTypeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -58,9 +60,15 @@ public final class TrishulaEffects {
             }
         }, impact, 2.0F, false, World.ExplosionSourceType.NONE);
         if (stage >= MythicAwakening.MAX_STAGE) {
+            ServerPlayerEntity caster = owner instanceof ServerPlayerEntity sp ? sp : null;
             for (LivingEntity target : world.getEntitiesByClass(LivingEntity.class,
                     new Box(impact, impact).expand(4.0D),
                     e -> e != owner && e.isAlive() && !e.isSpectator())) {
+                if (caster != null && (caster.isTeammate(target)
+                        || Warfare.isFriendly(world.getServer(), caster, target)
+                        || (target instanceof PlayerEntity tp && !caster.shouldDamagePlayer(tp)))) {
+                    continue;
+                }
                 target.setOnFireFor(5);
             }
         }
