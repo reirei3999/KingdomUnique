@@ -32,7 +32,7 @@ public final class GaeBolgItem extends TridentItem implements UniqueWeapon {
                 return TypedActionResult.fail(stack);
             }
             if (user instanceof net.minecraft.server.network.ServerPlayerEntity player) {
-                UniqueWeaponManager.throwGaeBolg(player);
+                UniqueWeaponManager.throwGaeBolg(player, stack);
             }
             user.getItemCooldownManager().set(this, FULL_COOLDOWN);
         }

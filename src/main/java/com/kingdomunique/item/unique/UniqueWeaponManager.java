@@ -260,10 +260,15 @@ public final class UniqueWeaponManager {
 
     /** ゲイボルグ投擲（本体は減らさず、拾えない専用projectileを出す）。 */
     public static void throwGaeBolg(ServerPlayerEntity player) {
+        ItemStack stack = findWeapon(player, "gae_bolg");
+        throwGaeBolg(player, stack.isEmpty() ? new ItemStack(UniqueWeapons.GAE_BOLG) : stack);
+    }
+
+    public static void throwGaeBolg(ServerPlayerEntity player, ItemStack weaponStack) {
         GAE_THROW_TIME.put(player.getUuid(), System.currentTimeMillis());
         ServerWorld world = player.getServerWorld();
-        ItemStack source = player.getMainHandStack().isOf(UniqueWeapons.GAE_BOLG)
-                ? player.getMainHandStack().copy()
+        ItemStack source = weaponStack != null && weaponStack.isOf(UniqueWeapons.GAE_BOLG)
+                ? weaponStack.copy()
                 : new ItemStack(UniqueWeapons.GAE_BOLG);
         GaeBolgEntity trident = new GaeBolgEntity(world, player, source);
         Vec3d look = player.getRotationVec(1.0F);
@@ -281,7 +286,7 @@ public final class UniqueWeaponManager {
             return;
         }
         GAE_THROW_TIME.remove(player.getUuid());
-        int stage = MythicAwakening.getStage(player.getMainHandStack());
+        int stage = MythicAwakening.getStage(findWeapon(player, "gae_bolg"));
         int cd = stage >= MythicAwakening.MAX_STAGE ? GaeBolgItem.STAGE3_KILL_COOLDOWN : GaeBolgItem.KILL_COOLDOWN;
         player.getItemCooldownManager().set(UniqueWeapons.GAE_BOLG, cd);
         player.sendMessage(Text.literal(stage >= MythicAwakening.MAX_STAGE
@@ -291,8 +296,13 @@ public final class UniqueWeaponManager {
 
     /** ミョルニル：視線先の敵へ固定雷ダメージ＋落雷演出（覚醒IIIは周囲へ連鎖雷撃）。 */
     public static void fireLightning(ServerPlayerEntity player) {
+        fireLightning(player, findWeapon(player, "mjolnir"));
+    }
+
+    public static void fireLightning(ServerPlayerEntity player, ItemStack weaponStack) {
         ServerWorld world = player.getServerWorld();
-        ItemStack held = player.getMainHandStack();
+        ItemStack held = (weaponStack != null && !weaponStack.isEmpty())
+                ? weaponStack : findWeapon(player, "mjolnir");
         int stage = MythicAwakening.getStage(held);
         float damage = MythicAwakening.scale(45.0F, 0.20F, stage);
         LivingEntity target = com.kingdomunique.ability.AbilityActions.findLookTarget(player, 64.0D);

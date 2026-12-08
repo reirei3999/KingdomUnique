@@ -33,7 +33,7 @@ public final class MjolnirItem extends SwordItem implements UniqueWeapon {
                 return TypedActionResult.fail(stack);
             }
             if (user instanceof net.minecraft.server.network.ServerPlayerEntity player) {
-                UniqueWeaponManager.fireLightning(player);
+                UniqueWeaponManager.fireLightning(player, stack);
             }
             int stage = MythicAwakening.getStage(stack);
             user.getItemCooldownManager().set(this, COOLDOWN_TICKS - 50 * stage);
