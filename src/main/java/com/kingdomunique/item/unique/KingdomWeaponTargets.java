@@ -1,9 +1,11 @@
 package com.kingdomunique.item.unique;
 
 import com.kingdomunique.entity.CitizenVillager;
+import com.kingdomunique.ability.AlliedMobManager;
 import com.kingdomunique.war.KingdomWarTargetHelper;
 import com.kingdomunique.war.Warfare;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.mob.Monster;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -23,8 +25,15 @@ final class KingdomWeaponTargets {
     }
 
     static boolean isEnemy(ServerPlayerEntity holder, LivingEntity target) {
-        return !holder.isTeammate(target) && !Warfare.isFriendly(holder.getServer(), holder, target)
-                && (!(target instanceof PlayerEntity player) || holder.shouldDamagePlayer(player))
-                && KingdomWarTargetHelper.isValidEnemy(holder.getServerWorld(), holder, holder.getUuid(), target);
+        if (!target.isAlive() || holder == target || holder.isTeammate(target)
+                || Warfare.isFriendly(holder.getServer(), holder, target)
+                || target instanceof PlayerEntity player && !holder.shouldDamagePlayer(player)) {
+            return false;
+        }
+        if (target instanceof Monster && KingdomWarTargetHelper.getOwnerUuid(target) == null) {
+            return !AlliedMobManager.isAlly(target) && !target.getCommandTags().contains("allied_mob")
+                    && !target.getCommandTags().contains("kingdomunique_ally");
+        }
+        return KingdomWarTargetHelper.isValidEnemy(holder.getServerWorld(), holder, holder.getUuid(), target);
     }
 }

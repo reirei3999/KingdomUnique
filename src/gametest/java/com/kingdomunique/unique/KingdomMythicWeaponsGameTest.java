@@ -137,6 +137,34 @@ public final class KingdomMythicWeaponsGameTest {
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = BATCH)
+    public void gleipnirTargetsMonstersOutsideHostileEntityHierarchy(TestContext context) {
+        var world = context.getWorld();
+        for (var type : List.of(EntityType.GHAST, EntityType.SLIME, EntityType.PHANTOM)) {
+            var holder = new TestKing(context, 2.5, 1.5);
+            holder.setStackInHand(Hand.MAIN_HAND, new ItemStack(UniqueWeapons.GLEIPNIR));
+            var target = type.create(world);
+            if (target instanceof net.minecraft.entity.mob.SlimeEntity slime) {
+                slime.setSize(4, true);
+            }
+            var eye = holder.getEyePos();
+            var aim = eye.add(holder.getRotationVector().multiply(4));
+            target.setPosition(aim.subtract(0, target.getHeight() / 2, 0));
+            context.assertTrue(world.spawnEntity(target) && world.getEntity(target.getUuid()) == target,
+                    type.getUntranslatedName() + " must be loaded");
+            context.assertTrue(target.getBoundingBox().contains(aim) && holder.canSee(target),
+                    type.getUntranslatedName() + " must be in the line of sight");
+            try {
+                UniqueWeapons.GLEIPNIR.use(world, holder, Hand.MAIN_HAND);
+                context.assertTrue(target.hasStatusEffect(GleipnirItem.BOUND),
+                        type.getUntranslatedName() + " must be a target for Gleipnir");
+            } finally {
+                target.discard();
+            }
+        }
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = BATCH)
     public void oriflammeRequiresBothPalaceAndThirtyCitizens(TestContext context) {
         var king = new TestKing(context, 2.5, 2.5);
         var world = context.getWorld();
