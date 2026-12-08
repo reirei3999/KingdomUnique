@@ -33,6 +33,10 @@ public final class GaeBolgEntity extends TridentEntity {
         this.pickupType = PickupPermission.DISALLOWED;
     }
 
+    public int getAwakeningStage() {
+        return this.awakeningStage;
+    }
+
     @Override
     protected boolean tryPickup(PlayerEntity player) {
         return false;

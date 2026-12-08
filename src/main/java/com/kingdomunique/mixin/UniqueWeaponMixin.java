@@ -28,6 +28,9 @@ public abstract class UniqueWeaponMixin {
 
     @ModifyVariable(method = "damage", at = @At("HEAD"), argsOnly = true)
     private float kingdomUnique$uniqueWeaponDamage(float amount, DamageSource source) {
+        if (source.getSource() instanceof com.kingdomunique.item.unique.GaeBolgEntity gaeBolg) {
+            return amount * (2.5F + 0.30F * gaeBolg.getAwakeningStage());
+        }
         LivingEntity self = (LivingEntity) (Object) this;
         LivingEntity attacker = source.getAttacker() instanceof LivingEntity living ? living : null;
 
