@@ -78,38 +78,43 @@ public final class FinalEventHandler {
         if (id == null && held.isOf(com.kingdomunique.item.ModItems.SLAUGHTER_BLADE)) {
             id = "slaughter_blade";
         }
-        // 投擲・光の矢など手持ちと別に命中した神話武器の偉業も追跡する。
+        // 投擲・光の矢・太陽の矢起爆など飛び道具由来の撃破は該当武器のみへ計上して終了する。
         if (source.getSource() instanceof GaeBolgEntity) {
             ItemStack gae = UniqueWeaponManager.findWeapon(player, "gae_bolg");
             if (!gae.isEmpty()) {
                 MythicAwakening.addProgress(player, gae, 1);
             }
-        } else if ("gae_bolg".equals(id)) {
-            MythicAwakening.addProgress(player, held, 1);
+            UniqueWeaponManager.onPlayerKill(player);
+            return;
         }
-
-        if (source.getSource() instanceof TrishulaEntity && !(entity instanceof PlayerEntity)) {
-            ItemStack tri = UniqueWeaponManager.findWeapon(player, "trishula");
-            if (!tri.isEmpty()) {
-                MythicAwakening.addProgress(player, tri, 1);
+        if (source.getSource() instanceof TrishulaEntity) {
+            if (!(entity instanceof PlayerEntity)) {
+                ItemStack tri = UniqueWeaponManager.findWeapon(player, "trishula");
+                if (!tri.isEmpty()) {
+                    MythicAwakening.addProgress(player, tri, 1);
+                }
             }
-        } else if ("trishula".equals(id) && !(entity instanceof PlayerEntity)) {
-            MythicAwakening.addProgress(player, held, 1);
+            return;
         }
-
-        if (source.getSource() instanceof ArrowEntity arrow && arrow.getCommandTags().contains("ku_light_arrow")) {
+        if (UniqueWeaponManager.isDetonatingApollo(player)
+                || (source.getSource() instanceof ArrowEntity arrow && arrow.getCommandTags().contains("ku_light_arrow"))) {
             ItemStack bow = UniqueWeaponManager.findWeapon(player, "apollo_bow");
             if (!bow.isEmpty()) {
                 MythicAwakening.addProgress(player, bow, 1);
             }
-        } else if ("apollo_bow".equals(id)) {
-            MythicAwakening.addProgress(player, held, 1);
-        }
-
-        if (id == null) {
             return;
         }
-        if ("excalibur".equals(id) && KingdomManager.isInTerritory(player)) {
+
+        // 近接撃破以外は手持ち武器の偉業に計上しない。
+        if (source.getSource() != player || id == null) {
+            return;
+        }
+        if ("gae_bolg".equals(id)) {
+            MythicAwakening.addProgress(player, held, 1);
+            UniqueWeaponManager.onPlayerKill(player);
+        } else if ("trishula".equals(id) && !(entity instanceof PlayerEntity)) {
+            MythicAwakening.addProgress(player, held, 1);
+        } else if ("excalibur".equals(id) && KingdomManager.isInTerritory(player)) {
             MythicAwakening.addProgress(player, held, 1);
         } else if ("twilight_scythe".equals(id) && UniqueWeaponTriggers.isOverworldNight(player.getWorld())) {
             MythicAwakening.addProgress(player, held, 1);
@@ -129,9 +134,6 @@ public final class FinalEventHandler {
             EnhancementUtil.applySlaughterBonus(held, bonus);
         } else if (MythicAwakening.isMythicWeapon(held) && !MythicAwakeningRegistry.hasCustomSpec(id)) {
             MythicAwakening.addProgress(player, held, 1);
-        }
-        if ("gae_bolg".equals(id)) {
-            UniqueWeaponManager.onPlayerKill(player);
         }
     }
 

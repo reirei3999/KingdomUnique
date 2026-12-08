@@ -43,6 +43,11 @@ public final class UniqueWeaponManager {
 
     /** プレイヤーUUID -> 最後に放った光の矢の Entity UUID。 */
     private static final Map<UUID, UUID> LIGHT_ARROW_BY_OWNER = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<UUID> DETONATING_APOLLO = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    public static boolean isDetonatingApollo(ServerPlayerEntity player) {
+        return player != null && DETONATING_APOLLO.contains(player.getUuid());
+    }
 
     /** 光の矢のクールタイム（8秒 = 160ティック）。 */
     public static final int APOLLO_COOLDOWN_TICKS = 160;
@@ -435,17 +440,22 @@ public final class UniqueWeaponManager {
         double radius = 5.0D + stage;
         float damage = MythicAwakening.scale(15.0F, 0.20F, stage);
         Vec3d pos = arrow.getPos();
-        for (LivingEntity target : world.getEntitiesByClass(LivingEntity.class,
-                new net.minecraft.util.math.Box(pos.x - radius, pos.y - radius, pos.z - radius,
-                        pos.x + radius, pos.y + radius, pos.z + radius),
-                living -> living != player && living.isAlive())) {
-            target.damage(target.getDamageSources().mobAttack(player), damage);
-            target.setOnFireFor(5);
-            target.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 100, 0));
-            if (stage >= MythicAwakening.MAX_STAGE) {
-                target.addStatusEffect(new StatusEffectInstance(StatusEffects.GLOWING, 200, 0));
-                target.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, 100, 0));
+        DETONATING_APOLLO.add(player.getUuid());
+        try {
+            for (LivingEntity target : world.getEntitiesByClass(LivingEntity.class,
+                    new net.minecraft.util.math.Box(pos.x - radius, pos.y - radius, pos.z - radius,
+                            pos.x + radius, pos.y + radius, pos.z + radius),
+                    living -> living != player && living.isAlive())) {
+                target.damage(target.getDamageSources().mobAttack(player), damage);
+                target.setOnFireFor(5);
+                target.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 100, 0));
+                if (stage >= MythicAwakening.MAX_STAGE) {
+                    target.addStatusEffect(new StatusEffectInstance(StatusEffects.GLOWING, 200, 0));
+                    target.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, 100, 0));
+                }
             }
+        } finally {
+            DETONATING_APOLLO.remove(player.getUuid());
         }
         world.spawnParticles(net.minecraft.particle.ParticleTypes.FLAME,
                 pos.x, pos.y, pos.z, 60, 1.5, 1.5, 1.5, 0.25);
