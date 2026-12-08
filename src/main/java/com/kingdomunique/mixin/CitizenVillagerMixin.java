@@ -54,6 +54,9 @@ public abstract class CitizenVillagerMixin implements CitizenVillager {
 
     @Override
     public void ku$setLockedWeapon(ItemStack stack) {
+        if (com.kingdomunique.item.unique.awakening.MythicAwakening.isMythicWeapon(stack)) {
+            return;
+        }
         this.kingdomUnique$lockedWeapon = (stack == null || stack.isEmpty())
                 ? ItemStack.EMPTY : stack.copy();
         ((VillagerEntity) (Object) this).equipStack(EquipmentSlot.MAINHAND,
@@ -73,7 +76,14 @@ public abstract class CitizenVillagerMixin implements CitizenVillager {
             return;
         }
         self.setCanPickUpLoot(false);
+        if (com.kingdomunique.item.unique.awakening.MythicAwakening.isMythicWeapon(kingdomUnique$lockedWeapon)) {
+            kingdomUnique$lockedWeapon = ItemStack.EMPTY;
+        }
         ItemStack current = self.getEquippedStack(EquipmentSlot.MAINHAND);
+        if (com.kingdomunique.item.unique.awakening.MythicAwakening.isMythicWeapon(current)) {
+            self.equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            current = ItemStack.EMPTY;
+        }
         if (!kingdomUnique$lockedWeapon.isEmpty()
                 && !ItemStack.areItemsAndComponentsEqual(current, kingdomUnique$lockedWeapon)) {
             self.equipStack(EquipmentSlot.MAINHAND, kingdomUnique$lockedWeapon.copy());

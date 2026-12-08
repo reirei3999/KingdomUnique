@@ -2,7 +2,9 @@ package com.kingdomunique.item.unique;
 
 import com.kingdomunique.component.ModDataComponents;
 import com.kingdomunique.data.WorldUniqueData;
+import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import com.kingdomunique.mixin.PersistentProjectileEntityAccessor;
+import com.kingdomunique.war.Warfare;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
@@ -13,6 +15,7 @@ import net.minecraft.entity.projectile.ArrowEntity;
 import net.minecraft.entity.projectile.PersistentProjectileEntity;
 import net.minecraft.entity.projectile.TridentEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -78,28 +81,54 @@ public final class UniqueWeaponManager {
 
     /** 時間停止（0.5秒）。 */
     public static void freeze(LivingEntity target) {
+        freeze(target, 500L);
+    }
+
+    /** 時間停止（指定ミリ秒）。 */
+    public static void freeze(LivingEntity target, long durationMs) {
         if (target instanceof net.minecraft.entity.mob.MobEntity mob) {
             mob.setAiDisabled(true);
         }
         target.setNoGravity(true);
         target.setVelocity(0.0D, 0.0D, 0.0D);
-        FROZEN_UNTIL.put(target.getUuid(), System.currentTimeMillis() + 500L);
+        FROZEN_UNTIL.put(target.getUuid(), System.currentTimeMillis() + Math.max(100L, durationMs));
+    }
+
+    /** 対象がクロノス・ダガーで時間停止中かどうか。 */
+    public static boolean isFrozen(LivingEntity target) {
+        if (target == null) {
+            return false;
+        }
+        Long until = FROZEN_UNTIL.get(target.getUuid());
+        return until != null && System.currentTimeMillis() < until;
     }
 
     /** エクスカリバーのオーラと時間停止の解除を毎Tick処理する。 */
     public static void tickEffects(MinecraftServer server) {
         for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
+            ItemStack main = player.getMainHandStack();
+            if (MythicAwakening.getStage(main) >= MythicAwakening.MAX_STAGE
+                    && player.getServerWorld().getTime() % 10L == 0L) {
+                player.getServerWorld().spawnParticles(ParticleTypes.ENCHANT,
+                        player.getX(), player.getY() + 1.0D, player.getZ(),
+                        4, 0.35D, 0.45D, 0.35D, 0.02D);
+            }
             if (held(player, "excalibur")
                     && com.kingdomunique.kingdom.KingdomManager.isInTerritory(player)
                     && player.getServerWorld().getTime() % 20L == 0L) {
+                int stage = MythicAwakening.getStage(player.getMainHandStack());
+                double radius = 15.0D + 3.0D * stage;
                 for (net.minecraft.entity.passive.VillagerEntity villager
                         : player.getServerWorld().getEntitiesByClass(
                         net.minecraft.entity.passive.VillagerEntity.class,
-                        player.getBoundingBox().expand(15.0D), v -> v.isAlive())) {
+                        player.getBoundingBox().expand(radius), v -> v.isAlive())) {
                     if (villager instanceof com.kingdomunique.entity.CitizenVillager citizen
                             && player.getUuid().toString().equals(citizen.ku$getOwnerUuid())) {
                         villager.addStatusEffect(new StatusEffectInstance(StatusEffects.STRENGTH, 60, 1));
                         villager.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 60, 0));
+                        if (stage >= MythicAwakening.MAX_STAGE) {
+                            villager.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 60, 0));
+                        }
                     }
                 }
             }
@@ -211,11 +240,32 @@ public final class UniqueWeaponManager {
         return id.equals(player.getMainHandStack().get(ModDataComponents.UNIQUE_WEAPON_ID));
     }
 
+    /** プレイヤーのメインハンドまたはインベントリから指定ユニークIDの武器スタックを探す。 */
+    public static ItemStack findWeapon(ServerPlayerEntity player, String id) {
+        if (player == null || id == null) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack main = player.getMainHandStack();
+        if (id.equals(main.get(ModDataComponents.UNIQUE_WEAPON_ID))) {
+            return main;
+        }
+        for (int i = 0; i < player.getInventory().size(); i++) {
+            ItemStack stack = player.getInventory().getStack(i);
+            if (id.equals(stack.get(ModDataComponents.UNIQUE_WEAPON_ID))) {
+                return stack;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     /** ゲイボルグ投擲（本体は減らさず、拾えない専用projectileを出す）。 */
     public static void throwGaeBolg(ServerPlayerEntity player) {
         GAE_THROW_TIME.put(player.getUuid(), System.currentTimeMillis());
         ServerWorld world = player.getServerWorld();
-        GaeBolgEntity trident = new GaeBolgEntity(world, player, new ItemStack(UniqueWeapons.GAE_BOLG));
+        ItemStack source = player.getMainHandStack().isOf(UniqueWeapons.GAE_BOLG)
+                ? player.getMainHandStack().copy()
+                : new ItemStack(UniqueWeapons.GAE_BOLG);
+        GaeBolgEntity trident = new GaeBolgEntity(world, player, source);
         Vec3d look = player.getRotationVec(1.0F);
         trident.setVelocity(look.x * 3.0D, look.y * 3.0D, look.z * 3.0D);
         trident.addCommandTag("ku_gae_bolg");
@@ -224,26 +274,61 @@ public final class UniqueWeaponManager {
                 SoundCategory.PLAYERS, 1.0F, 1.0F);
     }
 
-    /** 投擲後5秒以内のキルでアイテムクールタイムを18秒に短縮する。 */
+    /** 投擲後5秒以内のキルでアイテムクールタイムを短縮する（覚醒IIIは10秒、通常18秒）。 */
     public static void onPlayerKill(ServerPlayerEntity player) {
         Long thrown = GAE_THROW_TIME.get(player.getUuid());
         if (thrown == null || System.currentTimeMillis() - thrown > 5000L) {
             return;
         }
         GAE_THROW_TIME.remove(player.getUuid());
-        player.getItemCooldownManager().set(UniqueWeapons.GAE_BOLG, GaeBolgItem.KILL_COOLDOWN);
-        player.sendMessage(Text.literal("§b[ゲイボルグ] キルによりクールタイムが半減した！"), true);
+        int stage = MythicAwakening.getStage(player.getMainHandStack());
+        int cd = stage >= MythicAwakening.MAX_STAGE ? GaeBolgItem.STAGE3_KILL_COOLDOWN : GaeBolgItem.KILL_COOLDOWN;
+        player.getItemCooldownManager().set(UniqueWeapons.GAE_BOLG, cd);
+        player.sendMessage(Text.literal(stage >= MythicAwakening.MAX_STAGE
+                ? "§b[ゲイボルグ] キルによりクールタイムが10秒に短縮された！"
+                : "§b[ゲイボルグ] キルによりクールタイムが半減した！"), true);
     }
 
-    /** ミョルニル：視線先の敵へ固定雷ダメージ＋落雷演出。 */
+    /** ミョルニル：視線先の敵へ固定雷ダメージ＋落雷演出（覚醒IIIは周囲へ連鎖雷撃）。 */
     public static void fireLightning(ServerPlayerEntity player) {
         ServerWorld world = player.getServerWorld();
+        ItemStack held = player.getMainHandStack();
+        int stage = MythicAwakening.getStage(held);
+        float damage = MythicAwakening.scale(45.0F, 0.20F, stage);
         LivingEntity target = com.kingdomunique.ability.AbilityActions.findLookTarget(player, 64.0D);
         Vec3d pos = target == null
                 ? player.getEyePos().add(player.getRotationVec(1.0F).multiply(24.0D))
                 : target.getPos();
+        int kills = 0;
         if (target != null) {
-            target.damage(target.getDamageSources().lightningBolt(), 45.0F);
+            boolean wasAlive = target.isAlive();
+            target.damage(target.getDamageSources().lightningBolt(), damage);
+            if (wasAlive && !target.isAlive()) {
+                kills++;
+            }
+            if (stage >= MythicAwakening.MAX_STAGE) {
+                int chained = 0;
+                for (LivingEntity nearby : world.getEntitiesByClass(LivingEntity.class,
+                        target.getBoundingBox().expand(6.0D),
+                        e -> e != player && e != target && e.isAlive() && !e.isSpectator() && e.isAttackable())) {
+                    if (player.isTeammate(nearby) || Warfare.isFriendly(world.getServer(), player, nearby)) {
+                        continue;
+                    }
+                    boolean nearbyAlive = nearby.isAlive();
+                    nearby.damage(nearby.getDamageSources().lightningBolt(), damage * 0.5F);
+                    world.spawnParticles(net.minecraft.particle.ParticleTypes.ELECTRIC_SPARK,
+                            nearby.getX(), nearby.getBodyY(0.5), nearby.getZ(), 12, 0.4, 0.6, 0.4, 0.08);
+                    if (nearbyAlive && !nearby.isAlive()) {
+                        kills++;
+                    }
+                    if (++chained >= 3) {
+                        break;
+                    }
+                }
+            }
+        }
+        if (kills > 0) {
+            MythicAwakening.addProgress(player, held, kills);
         }
         Entity bolt = EntityType.LIGHTNING_BOLT.create(world);
         if (bolt != null) {
@@ -260,7 +345,9 @@ public final class UniqueWeaponManager {
                 || player.getItemCooldownManager().isCoolingDown(UniqueWeapons.APOLLO_BOW)) {
             return;
         }
-        player.getItemCooldownManager().set(UniqueWeapons.APOLLO_BOW, APOLLO_COOLDOWN_TICKS);
+        int stage = MythicAwakening.getStage(player.getMainHandStack());
+        int cd = stage >= MythicAwakening.MAX_STAGE ? 120 : APOLLO_COOLDOWN_TICKS;
+        player.getItemCooldownManager().set(UniqueWeapons.APOLLO_BOW, cd);
         fireLightArrow(player);
     }
 
@@ -271,9 +358,10 @@ public final class UniqueWeaponManager {
         if (arrow == null) {
             return;
         }
+        int stage = MythicAwakening.getStage(player.getMainHandStack());
         arrow.setOwner(player);
         arrow.pickupType = PersistentProjectileEntity.PickupPermission.DISALLOWED;
-        arrow.setDamage(8.0D);
+        arrow.setDamage(MythicAwakening.scale(8.0D, 0.20D, stage));
         arrow.setCritical(true);
         arrow.setOnFireFor(10);
 
@@ -332,14 +420,21 @@ public final class UniqueWeaponManager {
             return false;
         }
 
+        int stage = MythicAwakening.getStage(findWeapon(player, "apollo_bow"));
+        double radius = 5.0D + stage;
+        float damage = MythicAwakening.scale(15.0F, 0.20F, stage);
         Vec3d pos = arrow.getPos();
         for (LivingEntity target : world.getEntitiesByClass(LivingEntity.class,
-                new net.minecraft.util.math.Box(pos.x - 5.0D, pos.y - 5.0D, pos.z - 5.0D,
-                        pos.x + 5.0D, pos.y + 5.0D, pos.z + 5.0D),
+                new net.minecraft.util.math.Box(pos.x - radius, pos.y - radius, pos.z - radius,
+                        pos.x + radius, pos.y + radius, pos.z + radius),
                 living -> living != player && living.isAlive())) {
-            target.damage(target.getDamageSources().mobAttack(player), 15.0F);
+            target.damage(target.getDamageSources().mobAttack(player), damage);
             target.setOnFireFor(5);
             target.addStatusEffect(new StatusEffectInstance(StatusEffects.BLINDNESS, 100, 0));
+            if (stage >= MythicAwakening.MAX_STAGE) {
+                target.addStatusEffect(new StatusEffectInstance(StatusEffects.GLOWING, 200, 0));
+                target.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, 100, 0));
+            }
         }
         world.spawnParticles(net.minecraft.particle.ParticleTypes.FLAME,
                 pos.x, pos.y, pos.z, 60, 1.5, 1.5, 1.5, 0.25);

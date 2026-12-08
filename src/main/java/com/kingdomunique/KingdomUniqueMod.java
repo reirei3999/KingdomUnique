@@ -86,6 +86,7 @@ public class KingdomUniqueMod implements ModInitializer {
         // ステップ6: 設計図ブロック・一点モノ武器・最終統合イベントを登録する。
         ModBlocks.initialize();
         UniqueWeapons.initialize();
+        com.kingdomunique.item.unique.awakening.BlacksmithAwakeningHandler.register();
         UniqueArmors.initialize();
         CooledLavaBlock.initialize();
         com.kingdomunique.item.unique.ApolloBowItem.registerEvents();

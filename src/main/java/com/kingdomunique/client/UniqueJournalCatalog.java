@@ -4,6 +4,8 @@ import com.kingdomunique.client.ui.KuTheme;
 import com.kingdomunique.item.unique.UniqueArmors;
 import com.kingdomunique.item.unique.UniqueWeaponManager;
 import com.kingdomunique.item.unique.UniqueWeapons;
+import com.kingdomunique.item.unique.awakening.MythicAwakeningRegistry;
+import com.kingdomunique.item.unique.awakening.WeaponAwakeningSpec;
 import com.kingdomunique.registry.ContentRegistry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -52,8 +54,17 @@ final class UniqueJournalCatalog {
     private static List<Entry> weapons() {
         List<Entry> entries = new ArrayList<>();
         for (String id : UniqueWeapons.ALL_IDS) {
+            List<String> effects = new ArrayList<>(weaponEffects(id));
+            WeaponAwakeningSpec spec = MythicAwakeningRegistry.getSpec(id);
+            effects.add("【段階覚醒 I〜III】偉業: " + spec.featSummaryJa()
+                    + "（目標: " + spec.targetForStage(1) + " / "
+                    + spec.targetForStage(2) + " / " + spec.targetForStage(3)
+                    + "）。自国鍛冶工房の鍛冶台で素材を納めて覚醒。");
+            effects.add("段階強化: " + spec.stageBonusSummaryJa()
+                    + "。覚醒III《" + spec.stage3AbilityNameJa() + "》: "
+                    + spec.stage3AbilityDescJa());
             entries.add(new Entry(id, weaponName(id), "ユニーク武器", UniqueWeaponManager.createStackForId(id),
-                    Section.WEAPON, weaponControls(id), weaponEffects(id), weaponAcquisition(id)));
+                    Section.WEAPON, weaponControls(id), List.copyOf(effects), weaponAcquisition(id)));
         }
         return List.copyOf(entries);
     }

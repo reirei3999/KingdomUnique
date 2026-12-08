@@ -3,6 +3,7 @@ package com.kingdomunique.mixin;
 import com.kingdomunique.item.unique.TrishulaEffects;
 import com.kingdomunique.item.unique.TrishulaEntity;
 import com.kingdomunique.item.unique.UniqueWeapons;
+import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.damage.DamageTypes;
@@ -30,10 +31,15 @@ public abstract class TrishulaDamageMixin {
         if ((Object) this instanceof PlayerEntity) {
             return amount;
         }
-        boolean thrown = source.getSource() instanceof TrishulaEntity && !source.isIn(DamageTypeTags.IS_EXPLOSION);
-        boolean melee = source.isOf(DamageTypes.PLAYER_ATTACK) && source.getSource() == source.getAttacker()
+        if (source.getSource() instanceof TrishulaEntity trishula && !source.isIn(DamageTypeTags.IS_EXPLOSION)) {
+            return amount * (2.0F + 0.30F * trishula.getAwakeningStage());
+        }
+        if (source.isOf(DamageTypes.PLAYER_ATTACK) && source.getSource() == source.getAttacker()
                 && source.getAttacker() instanceof ServerPlayerEntity player
-                && player.getMainHandStack().isOf(UniqueWeapons.TRISHULA);
-        return thrown || melee ? amount * 2.0F : amount;
+                && player.getMainHandStack().isOf(UniqueWeapons.TRISHULA)) {
+            int stage = MythicAwakening.getStage(player.getMainHandStack());
+            return amount * (2.0F + 0.30F * stage);
+        }
+        return amount;
     }
 }

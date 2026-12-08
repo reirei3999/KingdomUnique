@@ -13,6 +13,7 @@ public final class GaeBolgItem extends TridentItem implements UniqueWeapon {
 
     public static final int FULL_COOLDOWN = 720;   // 36秒
     public static final int KILL_COOLDOWN = 360;   // 18秒
+    public static final int STAGE3_KILL_COOLDOWN = 200; // 10秒（覚醒III）
 
     public GaeBolgItem(Item.Settings settings) {
         super(settings);

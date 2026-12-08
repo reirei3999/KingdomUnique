@@ -1,5 +1,6 @@
 package com.kingdomunique.item.unique;
 
+import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.TridentEntity;
@@ -11,10 +12,16 @@ import net.minecraft.world.World;
 
 public final class TrishulaEntity extends TridentEntity {
     private boolean impacted;
+    private final int awakeningStage;
 
     public TrishulaEntity(World world, LivingEntity owner, ItemStack stack) {
         super(world, owner, stack);
+        this.awakeningStage = MythicAwakening.getStage(stack);
         pickupType = PickupPermission.DISALLOWED;
+    }
+
+    public int getAwakeningStage() {
+        return awakeningStage;
     }
 
     @Override

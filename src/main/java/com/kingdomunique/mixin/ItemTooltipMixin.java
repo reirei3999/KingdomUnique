@@ -2,6 +2,9 @@ package com.kingdomunique.mixin;
 
 import com.kingdomunique.component.ModDataComponents;
 import com.kingdomunique.item.ModItems;
+import com.kingdomunique.item.unique.awakening.MythicAwakening;
+import com.kingdomunique.item.unique.awakening.MythicAwakeningRegistry;
+import com.kingdomunique.item.unique.awakening.WeaponAwakeningSpec;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.tooltip.TooltipType;
@@ -121,7 +124,40 @@ public abstract class ItemTooltipMixin {
                 tooltip.add(Text.literal("  " + line).formatted(Formatting.GRAY));
             }
         }
+        appendAwakeningSection(tooltip, id, stack);
         tooltip.add(Text.literal("§8世界に一つだけの存在").formatted(Formatting.DARK_GRAY));
+    }
+
+    private static void appendAwakeningSection(List<Text> tooltip, String id, ItemStack stack) {
+        int stage = MythicAwakening.getStage(stack);
+        int progress = MythicAwakening.getProgress(stack);
+        WeaponAwakeningSpec spec = MythicAwakeningRegistry.getSpec(id);
+        tooltip.add(Text.literal(""));
+        if (stage >= MythicAwakening.MAX_STAGE) {
+            tooltip.add(Text.literal("【段階覚醒】覚醒III（極致）")
+                    .formatted(Formatting.LIGHT_PURPLE, Formatting.BOLD));
+            tooltip.add(Text.literal("  段階強化: " + spec.stageBonusSummaryJa())
+                    .formatted(Formatting.AQUA));
+            tooltip.add(Text.literal("  解放能力《" + spec.stage3AbilityNameJa() + "》: "
+                    + spec.stage3AbilityDescJa()).formatted(Formatting.GOLD));
+        } else {
+            int nextStage = stage + 1;
+            int target = spec.targetForStage(nextStage);
+            String stageLabel = stage == 0 ? "未覚醒" : "覚醒" + MythicAwakening.roman(stage);
+            tooltip.add(Text.literal("【段階覚醒】" + stageLabel + " → 覚醒"
+                    + MythicAwakening.roman(nextStage)).formatted(Formatting.GOLD, Formatting.BOLD));
+            tooltip.add(Text.literal("  偉業: " + spec.featSummaryJa() + " (" + progress + " / " + target + ")")
+                    .formatted(progress >= target ? Formatting.GREEN : Formatting.YELLOW));
+            tooltip.add(Text.literal("  段階強化: " + spec.stageBonusSummaryJa())
+                    .formatted(Formatting.GRAY));
+            if (progress >= target) {
+                tooltip.add(Text.literal("  ★ 偉業達成！自国鍛冶工房の鍛冶台で覚醒可能")
+                        .formatted(Formatting.GREEN));
+            } else {
+                tooltip.add(Text.literal("  覚醒場所: 自国鍛冶工房の鍛冶台（素材消費）")
+                        .formatted(Formatting.DARK_GRAY));
+            }
+        }
     }
 
     private static void appendSlaughterBlade(List<Text> tooltip, ItemStack stack) {

@@ -3,12 +3,17 @@ package com.kingdomunique;
 import com.kingdomunique.building.BuildingManager;
 import com.kingdomunique.building.ModBlocks;
 import com.kingdomunique.component.ModDataComponents;
+import com.kingdomunique.item.unique.GaeBolgEntity;
 import com.kingdomunique.item.unique.PoseidonWhirlpool;
+import com.kingdomunique.item.unique.TrishulaEntity;
 import com.kingdomunique.item.unique.UniqueArmorEffects;
 import com.kingdomunique.item.unique.UniqueArmorTriggers;
 import com.kingdomunique.item.unique.UniqueWeaponManager;
 import com.kingdomunique.item.unique.UniqueWeaponTriggers;
 import com.kingdomunique.item.unique.UniqueWeapons;
+import com.kingdomunique.item.unique.awakening.MythicAwakening;
+import com.kingdomunique.item.unique.awakening.MythicAwakeningRegistry;
+import com.kingdomunique.kingdom.KingdomManager;
 import com.kingdomunique.network.DetonatePayload;
 import com.kingdomunique.util.EnhancementUtil;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -16,7 +21,11 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.projectile.ArrowEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
@@ -69,17 +78,57 @@ public final class FinalEventHandler {
         if (id == null && held.isOf(com.kingdomunique.item.ModItems.SLAUGHTER_BLADE)) {
             id = "slaughter_blade";
         }
+        // 投擲・光の矢など手持ちと別に命中した神話武器の偉業も追跡する。
+        if (source.getSource() instanceof GaeBolgEntity) {
+            ItemStack gae = UniqueWeaponManager.findWeapon(player, "gae_bolg");
+            if (!gae.isEmpty()) {
+                MythicAwakening.addProgress(player, gae, 1);
+            }
+        } else if ("gae_bolg".equals(id)) {
+            MythicAwakening.addProgress(player, held, 1);
+        }
+
+        if (source.getSource() instanceof TrishulaEntity && !(entity instanceof PlayerEntity)) {
+            ItemStack tri = UniqueWeaponManager.findWeapon(player, "trishula");
+            if (!tri.isEmpty()) {
+                MythicAwakening.addProgress(player, tri, 1);
+            }
+        } else if ("trishula".equals(id) && !(entity instanceof PlayerEntity)) {
+            MythicAwakening.addProgress(player, held, 1);
+        }
+
+        if (source.getSource() instanceof ArrowEntity arrow && arrow.getCommandTags().contains("ku_light_arrow")) {
+            ItemStack bow = UniqueWeaponManager.findWeapon(player, "apollo_bow");
+            if (!bow.isEmpty()) {
+                MythicAwakening.addProgress(player, bow, 1);
+            }
+        } else if ("apollo_bow".equals(id)) {
+            MythicAwakening.addProgress(player, held, 1);
+        }
+
         if (id == null) {
             return;
         }
-        if ("muramasa".equals(id)) {
-            float bonus = held.getOrDefault(ModDataComponents.SLAUGHTER_BONUS, 0.0F) + 0.35F;
+        if ("excalibur".equals(id) && KingdomManager.isInTerritory(player)) {
+            MythicAwakening.addProgress(player, held, 1);
+        } else if ("twilight_scythe".equals(id) && UniqueWeaponTriggers.isOverworldNight(player.getWorld())) {
+            MythicAwakening.addProgress(player, held, 1);
+        } else if ("muramasa".equals(id)) {
+            int stage = MythicAwakening.getStage(held);
+            float gain = 0.35F + 0.07F * stage;
+            float bonus = held.getOrDefault(ModDataComponents.SLAUGHTER_BONUS, 0.0F) + gain;
             held.set(ModDataComponents.SLAUGHTER_BONUS, bonus);
             EnhancementUtil.applySlaughterBonus(held, bonus);
+            MythicAwakening.addProgress(player, held, 1);
+            if (stage >= MythicAwakening.MAX_STAGE) {
+                player.addStatusEffect(new StatusEffectInstance(StatusEffects.SPEED, 60, 1));
+            }
         } else if ("slaughter_blade".equals(id) && isSlaughterGrowthTarget(entity)) {
             float bonus = held.getOrDefault(ModDataComponents.SLAUGHTER_BONUS, 0.0F) + 0.05F;
             held.set(ModDataComponents.SLAUGHTER_BONUS, bonus);
             EnhancementUtil.applySlaughterBonus(held, bonus);
+        } else if (MythicAwakening.isMythicWeapon(held) && !MythicAwakeningRegistry.hasCustomSpec(id)) {
+            MythicAwakening.addProgress(player, held, 1);
         }
         if ("gae_bolg".equals(id)) {
             UniqueWeaponManager.onPlayerKill(player);

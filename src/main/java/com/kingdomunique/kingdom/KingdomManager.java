@@ -150,6 +150,7 @@ public final class KingdomManager {
 
         ItemStack held = player.getMainHandStack();
         if (CitizenVillager.ROLE_SOLDIER.equals(role) && !held.isEmpty()
+                && !com.kingdomunique.item.unique.awakening.MythicAwakening.isMythicWeapon(held)
                 && com.kingdomunique.util.EnhancementUtil.isEnhanceable(held)) {
             villager.equipStack(EquipmentSlot.MAINHAND, held.copy());
             player.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, ItemStack.EMPTY);
