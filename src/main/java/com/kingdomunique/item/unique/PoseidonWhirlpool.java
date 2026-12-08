@@ -34,15 +34,17 @@ public final class PoseidonWhirlpool {
     private final int stage;
     private final double radius;
     private final int duration;
+    private final ItemStack tridentStack;
     private final Set<UUID> trappedTargets = new HashSet<>();
     private int age;
 
-    private PoseidonWhirlpool(UUID owner, Vec3d center, int stage) {
+    private PoseidonWhirlpool(UUID owner, Vec3d center, int stage, ItemStack tridentStack) {
         this.owner = owner;
         this.center = center;
         this.stage = Math.max(0, Math.min(MythicAwakening.MAX_STAGE, stage));
         this.radius = BASE_RADIUS + this.stage;
         this.duration = BASE_DURATION + 12 * this.stage;
+        this.tridentStack = tridentStack == null ? ItemStack.EMPTY : tridentStack;
     }
 
     public static void start(ServerWorld world, UUID owner, Vec3d center) {
@@ -50,7 +52,14 @@ public final class PoseidonWhirlpool {
     }
 
     public static void start(ServerWorld world, UUID owner, Vec3d center, int stage) {
-        ACTIVE.computeIfAbsent(world, ignored -> new ArrayList<>()).add(new PoseidonWhirlpool(owner, center, stage));
+        ACTIVE.computeIfAbsent(world, ignored -> new ArrayList<>())
+                .add(new PoseidonWhirlpool(owner, center, stage, ItemStack.EMPTY));
+    }
+
+    public static void start(ServerWorld world, UUID owner, Vec3d center, ItemStack tridentStack) {
+        int stage = MythicAwakening.getStage(tridentStack);
+        ACTIVE.computeIfAbsent(world, ignored -> new ArrayList<>())
+                .add(new PoseidonWhirlpool(owner, center, stage, tridentStack));
     }
 
     public static void tick(ServerWorld world) {
@@ -88,8 +97,11 @@ public final class PoseidonWhirlpool {
                             RaycastContext.FluidHandling.NONE, target)).getType() != HitResult.Type.MISS) {
                 continue;
             }
-            if (trappedTargets.add(target.getUuid()) && caster != null && !casterTrident.isEmpty()) {
-                MythicAwakening.addProgress(caster, casterTrident, 1);
+            if (trappedTargets.add(target.getUuid()) && caster != null) {
+                ItemStack progressStack = !casterTrident.isEmpty() ? casterTrident : tridentStack;
+                if (!progressStack.isEmpty()) {
+                    MythicAwakening.addProgress(caster, progressStack, 1);
+                }
             }
             Vec3d pull = offset.multiply(0.16);
             target.setVelocity(pull.x, Math.max(-0.3, Math.min(0.22, pull.y)), pull.z);

@@ -2,7 +2,6 @@ package com.kingdomunique.mixin;
 
 import com.kingdomunique.item.unique.PoseidonWhirlpool;
 import com.kingdomunique.item.unique.UniqueWeapons;
-import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import net.minecraft.entity.projectile.TridentEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
@@ -32,7 +31,7 @@ public abstract class PoseidonTridentMixin {
         if (trident.getWorld() instanceof ServerWorld world && stack != null
                 && stack.isOf(UniqueWeapons.POSEIDON_TRIDENT) && trident.getOwner() != null
                 && trident.addCommandTag("kingdomunique_poseidon_impact")) {
-            PoseidonWhirlpool.start(world, trident.getOwner().getUuid(), center, MythicAwakening.getStage(stack));
+            PoseidonWhirlpool.start(world, trident.getOwner().getUuid(), center, stack);
         }
     }
 }
