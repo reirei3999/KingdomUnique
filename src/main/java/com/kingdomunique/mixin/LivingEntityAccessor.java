@@ -16,4 +16,10 @@ public interface LivingEntityAccessor {
 
     @Accessor("jumping")
     boolean ku$jumping();
+
+    @Accessor("lastDamageTaken")
+    float ku$lastDamageTaken();
+
+    @Accessor("lastDamageTaken")
+    void ku$setLastDamageTaken(float damage);
 }

@@ -148,6 +148,12 @@ public final class KingdomMythicWeaponsGameTest {
         }
         context.assertEquals(distant.getMaxHealth() - distant.getHealth(), 2.0F,
                 "The bolt must track the second, off-axis enemy and deal 2 damage");
+        holder.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+        holder.getAttributeInstance(EntityAttributes.GENERIC_ATTACK_DAMAGE).setBaseValue(7);
+        float healthAfterBolt = distant.getHealth();
+        holder.attack(distant);
+        context.assertEquals(healthAfterBolt - distant.getHealth(), 7.0F,
+                "A melee attack immediately after the bolt must deal full damage");
         context.complete();
     }
 
@@ -229,6 +235,8 @@ public final class KingdomMythicWeaponsGameTest {
         context.assertTrue(bolt.isRemoved(), "The bolt must reach the target");
         context.assertEquals(healthAfterMelee - target.getHealth(), 2.0F,
                 "The bolt must deal damage during the melee hit cooldown");
+        context.assertFalse(target.damage(holder.getDamageSources().playerAttack(holder), 3.0F),
+                "The bolt must preserve the previous melee hit's protection against a weaker hit");
         context.complete();
     }
 
