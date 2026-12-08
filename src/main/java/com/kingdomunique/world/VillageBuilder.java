@@ -185,10 +185,10 @@ public final class VillageBuilder {
         }
 
         BlockPos farm = reservePlot(world, centerX - 3, centerZ + 12, 7, 5, reserved);
-        BlockPos warehouse = owned ? reserveStarterWarehouse(world, centerX, centerZ, reserved) : null;
         if (VillageTerrain.overlapsWorldgenStructure(world, plannedStructureBounds(reserved))) {
             return null;
         }
+        BlockPos warehouse = owned ? reserveStarterWarehouse(world, centerX, centerZ, reserved) : null;
         return new VillagePlan(hallOrigin, well, List.copyOf(buildings), farm, warehouse);
     }
 
@@ -218,10 +218,16 @@ public final class VillageBuilder {
         int[][] candidates = {{centerX + 8, centerZ - 3}, {centerX - 8 - size, centerZ - 3},
                 {centerX - 3, centerZ + 8}};
         for (int[] candidate : candidates) {
-            BlockPos plot = reservePlot(world, candidate[0], candidate[1], size, size, reserved);
-            if (plot != null) {
-                return plot;
+            BlockPos plot = VillageTerrain.findPlot(world, candidate[0], candidate[1], size, size, 12, reserved);
+            if (plot == null) {
+                continue;
             }
+            BlockBox footprint = VillageTerrain.footprint(plot, size, size);
+            if (VillageTerrain.overlapsWorldgenStructure(world, plannedStructureBounds(List.of(footprint)))) {
+                continue;
+            }
+            reserved.add(footprint);
+            return plot;
         }
         com.kingdomunique.KingdomUniqueMod.LOGGER.warn(
                 "[KingdomUnique] No room for the starter warehouse at ({}, {}).", centerX, centerZ);
