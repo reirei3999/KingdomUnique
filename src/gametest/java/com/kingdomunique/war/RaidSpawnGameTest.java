@@ -5,6 +5,7 @@ import com.kingdomunique.kingdom.PolicyData;
 import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.entity.Entity;
+import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkSide;
 import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
@@ -21,6 +22,7 @@ import net.minecraft.world.Heightmap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class RaidSpawnGameTest {
 
@@ -165,6 +167,94 @@ public final class RaidSpawnGameTest {
                 context.assertTrue(checked > 0, "Expected marching illagers, got " + raiders.size() + " raiders");
             } finally {
                 cleanup(policies, kingdoms, king, raiders);
+            }
+            context.complete();
+        });
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "raid_restart", tickLimit = 1000)
+    public void raidersResumeMarchingAfterServerRestart(TestContext context) throws Exception {
+        ServerWorld world = context.getWorld();
+        ServerPlayerEntity king = player(world);
+        BlockPos origin = context.getAbsolutePos(BlockPos.ORIGIN);
+        int centerX = origin.getX() + 6000;
+        int centerZ = origin.getZ() - 6000;
+        context.assertFalse(world.isChunkLoaded(centerX >> 4, centerZ >> 4),
+                "The raid border must start in unloaded chunks");
+
+        KingdomData kingdoms = KingdomData.getOrCreate(world);
+        kingdoms.put(king.getUuid(), new KingdomData.KingdomInfo(
+                centerX, centerZ, 0, 10, 0, false, 0, true, 100, true, ""));
+        PolicyData policies = PolicyData.getOrCreate(world);
+        List<Entity> raiders = new ArrayList<>();
+        var march = RaidSystem.class.getDeclaredMethod("marchRaiders", ServerWorld.class, UUID.class);
+        march.setAccessible(true);
+        try {
+            var spawn = RaidSystem.class.getDeclaredMethod("spawnRaid", ServerWorld.class,
+                    ServerPlayerEntity.class, int.class, PolicyData.class, PolicyData.PolicyState.class);
+            spawn.setAccessible(true);
+            spawn.invoke(null, world, king, 7, policies, policies.getOrCreate(king.getUuid()));
+        } catch (Exception e) {
+            cleanup(PolicyData.getOrCreate(world), kingdoms, king, raiders);
+            throw e;
+        }
+        // 再起動後、王がオンラインの間の進軍更新（20tickごと）を再現する。
+        AtomicBoolean restarted = new AtomicBoolean();
+        context.runAtEveryTick(() -> {
+            if (restarted.get() && world.getTime() % 20L == 0L) {
+                try {
+                    march.invoke(null, world, king.getUuid());
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        });
+        // 進軍の更新がないまま出現用チケットが切れ、国境の敵がチャンクごと保存された状態で再起動する。
+        context.waitAndRun(420L, () -> {
+            PolicyData current = PolicyData.getOrCreate(world);
+            try {
+                var ids = current.raiders(king.getUuid());
+                context.assertTrue(ids.size() == 4, "Expected 4 tracked raiders, got " + ids.size());
+                for (UUID id : ids) {
+                    context.assertTrue(world.getEntity(id) == null,
+                            "The border chunks should have been unloaded with their raiders");
+                }
+                // 再起動を再現する：保存済みの状態だけを読み込み直す。
+                PolicyData reloaded = new PolicyData(current.writeNbt(new NbtCompound(), world.getRegistryManager()));
+                for (UUID id : ids) {
+                    context.assertTrue(reloaded.raiderChunk(id) != null,
+                            "The last chunk of every raider must survive a restart");
+                }
+                world.getPersistentStateManager().set(PolicyData.KEY, reloaded);
+                restarted.set(true);
+            } catch (RuntimeException e) {
+                cleanup(current, kingdoms, king, raiders);
+                throw e;
+            }
+        });
+        // 王が近づかなくても、記録したチャンクから敵が読み込み直されて進軍を再開すること。
+        context.waitAndRun(900L, () -> {
+            PolicyData current = PolicyData.getOrCreate(world);
+            try {
+                for (UUID id : current.raiders(king.getUuid())) {
+                    Entity raider = world.getEntity(id);
+                    context.assertTrue(raider != null, "A raider left at the border must be reloaded after a restart");
+                    raiders.add(raider);
+                }
+                int checked = 0;
+                for (Entity raider : raiders) {
+                    if (!(raider instanceof net.minecraft.entity.mob.IllagerEntity)) {
+                        continue; // 日光で燃える・日陰へ逃げるアンデッドは除く
+                    }
+                    double distance = Math.sqrt(raider.squaredDistanceTo(centerX + 0.5D, raider.getY(), centerZ + 0.5D));
+                    context.assertTrue(distance < 94.0D,
+                            raider.getType().getUntranslatedName() + " did not resume marching, still "
+                                    + Math.round(distance) + " blocks away");
+                    checked++;
+                }
+                context.assertTrue(checked > 0, "Expected marching illagers, got " + raiders.size() + " raiders");
+            } finally {
+                cleanup(current, kingdoms, king, raiders);
             }
             context.complete();
         });

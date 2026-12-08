@@ -7,6 +7,7 @@ import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.PersistentState;
 
 import java.util.Collection;
@@ -30,6 +31,8 @@ public class PolicyData extends PersistentState {
     private final Map<UUID, PolicyState> states = new HashMap<>();
     /** 王国ごとの、まだ倒されていない大襲撃の敵 UUID（チャンク外に出た敵も含む）。 */
     private final Map<UUID, Set<UUID>> raiders = new HashMap<>();
+    /** 記録中の敵が最後にいたチャンク。再起動後も未ロードの敵を読み込み直して進軍させるために使う。 */
+    private final Map<UUID, ChunkPos> raiderChunks = new HashMap<>();
 
     public PolicyData() {
     }
@@ -55,6 +58,13 @@ public class PolicyData extends PersistentState {
                         set.add(NbtHelper.toUuid(element));
                     }
                     raiders.put(uuid, set);
+                }
+                NbtCompound chunks = c.getCompound("raiderChunks");
+                for (String raider : chunks.getKeys()) {
+                    UUID id = UUID.fromString(raider);
+                    if (raiders.getOrDefault(uuid, Set.of()).contains(id)) {
+                        raiderChunks.put(id, new ChunkPos(chunks.getLong(raider)));
+                    }
                 }
             } catch (IllegalArgumentException ignored) {
                 // 壊れたエントリは無視する。
@@ -84,6 +94,16 @@ public class PolicyData extends PersistentState {
                     list.add(NbtHelper.fromUuid(raider));
                 }
                 c.put("raiders", list);
+                NbtCompound chunks = new NbtCompound();
+                for (UUID raider : tracked) {
+                    ChunkPos chunk = raiderChunks.get(raider);
+                    if (chunk != null) {
+                        chunks.putLong(raider.toString(), chunk.toLong());
+                    }
+                }
+                if (!chunks.isEmpty()) {
+                    c.put("raiderChunks", chunks);
+                }
             }
             owners.put(entry.getKey().toString(), c);
         }
@@ -109,9 +129,11 @@ public class PolicyData extends PersistentState {
 
     /** 大襲撃で出現させた敵を記録し直す（空なら記録を消す）。 */
     public void setRaiders(UUID owner, Collection<UUID> ids) {
-        if (ids.isEmpty()) {
-            raiders.remove(owner);
-        } else {
+        Set<UUID> previous = raiders.remove(owner);
+        if (previous != null) {
+            previous.forEach(raiderChunks::remove);
+        }
+        if (!ids.isEmpty()) {
             raiders.put(owner, new HashSet<>(ids));
         }
         markDirty();
@@ -140,10 +162,26 @@ public class PolicyData extends PersistentState {
                 }
             }
         }
+        raiderChunks.remove(raider);
         if (removed) {
             markDirty();
         }
         return removed;
+    }
+
+    /** 記録中の敵が最後にいたチャンク。不明なら null。 */
+    public ChunkPos raiderChunk(UUID raider) {
+        return raiderChunks.get(raider);
+    }
+
+    /** 記録中の敵の現在のチャンクを覚える（記録外の敵は無視する）。 */
+    public void setRaiderChunk(UUID raider, ChunkPos chunk) {
+        if (raiders.values().stream().noneMatch(set -> set.contains(raider))) {
+            return;
+        }
+        if (!chunk.equals(raiderChunks.put(raider, chunk))) {
+            markDirty();
+        }
     }
 
     /** 政策・襲撃状態。policy は Policy#name()、未設定なら null。 */

@@ -26,9 +26,7 @@ import net.minecraft.world.World;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /** 7日目の夜に王国領土へ迫る大襲撃と、朝の防衛褒賞。 */
@@ -49,8 +47,6 @@ public final class RaidSystem {
     private static final int MARCH_TICKET_RADIUS = 3;
     private static final double MARCH_STEP = 16.0D;
     private static final double MARCH_ARRIVE_DISTANCE = 12.0D;
-    /** 王の再ログイン時などに、未ロードになった敵を読み込み直すための最後の位置。 */
-    private static final Map<UUID, Map<UUID, ChunkPos>> LAST_RAIDER_CHUNKS = new HashMap<>();
 
     private RaidSystem() {
     }
@@ -80,16 +76,7 @@ public final class RaidSystem {
             return;
         }
         // 王の不在中に他のプレイヤーの近くで保存された場合も、その位置から読み込み直せるようにする。
-        for (String t : entity.getCommandTags()) {
-            if (t.startsWith("ku_raid_")) {
-                try {
-                    UUID owner = UUID.fromString(t.substring("ku_raid_".length()));
-                    LAST_RAIDER_CHUNKS.computeIfAbsent(owner, k -> new HashMap<>())
-                            .put(entity.getUuid(), entity.getChunkPos());
-                } catch (IllegalArgumentException ignored) {
-                }
-            }
-        }
+        data.setRaiderChunk(entity.getUuid(), entity.getChunkPos());
     }
 
     private static boolean hasRaidTag(Entity entity) {
@@ -148,6 +135,7 @@ public final class RaidSystem {
         double power = 1.0D + Math.min(2.0D, citizens * 0.05D);
         int spawned = 0;
         List<UUID> raiderIds = new ArrayList<>();
+        List<MobEntity> raiders = new ArrayList<>();
 
         for (int i = 0; i < count; i++) {
             double angle = i * 2.0D * Math.PI / count;
@@ -183,11 +171,16 @@ public final class RaidSystem {
             strengthen(mob, power);
             if (world.spawnEntity(mob)) {
                 raiderIds.add(mob.getUuid());
+                raiders.add(mob);
                 spawned++;
             }
         }
 
         data.setRaiders(king.getUuid(), raiderIds);
+        // サーバー停止時のアンロードは保存の後に起きるので、出現位置を先に永続化しておく（再起動後の進軍再開用）。
+        for (MobEntity raider : raiders) {
+            data.setRaiderChunk(raider.getUuid(), raider.getChunkPos());
+        }
         data.put(king.getUuid(), state.withRaid(true, day));
         world.getServer().getPlayerManager().broadcast(
                 Text.literal("§c§l【大襲撃】§r 第" + day + "日、"
@@ -199,18 +192,16 @@ public final class RaidSystem {
     /** 国境に出た襲撃軍を王国の中心へ進軍させる。標的を見つけた敵はそのまま戦わせる。 */
     private static void marchRaiders(ServerWorld world, UUID owner) {
         BlockPos center = KingdomManager.centerOf(world, owner);
-        var tracked = PolicyData.getOrCreate(world).raiders(owner);
-        Map<UUID, ChunkPos> lastChunks = LAST_RAIDER_CHUNKS.computeIfAbsent(owner, k -> new HashMap<>());
-        lastChunks.keySet().retainAll(tracked);
+        PolicyData data = PolicyData.getOrCreate(world);
+        var tracked = data.raiders(owner);
         if (center == null || tracked.isEmpty()) {
-            LAST_RAIDER_CHUNKS.remove(owner);
             return;
         }
         String tag = raidTag(owner);
         for (UUID id : tracked) {
             Entity entity = world.getEntity(id);
             if (entity == null) {
-                ChunkPos last = lastChunks.get(id);
+                ChunkPos last = data.raiderChunk(id);
                 if (last != null) {
                     world.getChunkManager().addTicket(RAID_MARCH_TICKET, last, MARCH_TICKET_RADIUS, last);
                 }
@@ -220,7 +211,7 @@ public final class RaidSystem {
                 continue;
             }
             ChunkPos chunk = mob.getChunkPos();
-            lastChunks.put(id, chunk);
+            data.setRaiderChunk(id, chunk);
             world.getChunkManager().addTicket(RAID_MARCH_TICKET, chunk, MARCH_TICKET_RADIUS, chunk);
             if (mob.getTarget() != null) {
                 continue;
