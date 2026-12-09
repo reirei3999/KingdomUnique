@@ -46,7 +46,8 @@ public class PolicyData extends PersistentState {
                         c.getInt("lastCycle"),
                         c.getBoolean("raidActive"),
                         c.getInt("lastRaidDay"),
-                        c.getBoolean("rewardGiven")
+                        c.getBoolean("rewardGiven"),
+                        c.getBoolean("casualtyFreeRaid")
                 ));
                 NbtList list = c.getList("raiders", NbtElement.INT_ARRAY_TYPE);
                 if (!list.isEmpty()) {
@@ -77,6 +78,7 @@ public class PolicyData extends PersistentState {
             c.putBoolean("raidActive", s.raidActive());
             c.putInt("lastRaidDay", s.lastRaidDay());
             c.putBoolean("rewardGiven", s.rewardGiven());
+            c.putBoolean("casualtyFreeRaid", s.casualtyFreeRaid());
             Set<UUID> tracked = raiders.get(entry.getKey());
             if (tracked != null && !tracked.isEmpty()) {
                 NbtList list = new NbtList();
@@ -148,14 +150,22 @@ public class PolicyData extends PersistentState {
 
     /** 政策・襲撃状態。policy は Policy#name()、未設定なら null。 */
     public record PolicyState(String policy, int lastCycle, boolean raidActive,
-                              int lastRaidDay, boolean rewardGiven) {
+                              int lastRaidDay, boolean rewardGiven, boolean casualtyFreeRaid) {
+
+        public PolicyState(String policy, int lastCycle, boolean raidActive, int lastRaidDay, boolean rewardGiven) {
+            this(policy, lastCycle, raidActive, lastRaidDay, rewardGiven, false);
+        }
 
         public PolicyState withPolicy(String value, int cycle) {
-            return new PolicyState(value, cycle, raidActive, lastRaidDay, rewardGiven);
+            return new PolicyState(value, cycle, raidActive, lastRaidDay, rewardGiven, casualtyFreeRaid);
         }
 
         public PolicyState withRaid(boolean active, int day) {
-            return new PolicyState(policy, lastCycle, active, day, false);
+            return new PolicyState(policy, lastCycle, active, day, false, active);
+        }
+
+        public PolicyState withRaidCasualty() {
+            return new PolicyState(policy, lastCycle, raidActive, lastRaidDay, rewardGiven, false);
         }
 
         public PolicyState withReward() {

@@ -9,6 +9,7 @@ import com.kingdomunique.soldier.SoldierScreenHandlers;
 import com.kingdomunique.trade.CitizenMerchantScreenHandler;
 import net.minecraft.client.gui.screen.ingame.HandledScreens;
 import net.minecraft.client.render.entity.IronGolemEntityRenderer;
+import net.minecraft.client.render.entity.FlyingItemEntityRenderer;
 import com.kingdomunique.client.render.HeroEntityRenderer;
 import com.kingdomunique.component.ModDataComponents;
 import com.kingdomunique.entity.ModEntities;
@@ -31,6 +32,10 @@ public class KingdomUniqueClientMod implements ClientModInitializer {
                 Identifier.of(KingdomUniqueMod.MOD_ID, "throwing"),
                 (stack, world, entity, seed) -> entity != null && entity.isUsingItem()
                         && entity.getActiveItem() == stack ? 1.0F : 0.0F);
+        FabricModelPredicateProviderRegistry.register(UniqueWeapons.AEGIS,
+                Identifier.of(KingdomUniqueMod.MOD_ID, "blocking"),
+                (stack, world, entity, seed) -> entity != null && entity.isUsingItem()
+                        && entity.getActiveItem() == stack ? 1.0F : 0.0F);
         HandledScreens.register(SoldierScreenHandlers.EQUIPMENT, SoldierEquipmentScreen::new);
         HandledScreens.register(CitizenMerchantScreenHandler.TYPE, CitizenMerchantScreen::new);
 
@@ -49,6 +54,8 @@ public class KingdomUniqueClientMod implements ClientModInitializer {
         // 英雄NPCのレンダラーを登録する（Bipedモデル＋防具/手持ち描画）。
         EntityRendererRegistry.register(ModEntities.HERO, HeroEntityRenderer::new);
         EntityRendererRegistry.register(ModEntities.KINGDOM_GUARDIAN, IronGolemEntityRenderer::new);
+        EntityRendererRegistry.register(ModEntities.FRAGARACH_BOLT,
+                context -> new FlyingItemEntityRenderer<>(context, 0.65F, true));
 
         // 設計図の建材HUDと3Dプレビュー。
         BlueprintClientOverlay.initialize();

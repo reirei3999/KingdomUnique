@@ -48,6 +48,10 @@ public final class ItemCatalog {
         ENTRIES.add(new Entry("kusanagi", "草薙の剣", () -> new ItemStack(UniqueWeapons.KUSANAGI)));
         ENTRIES.add(new Entry("poseidon_trident", "トライデント・オブ・ポセイドン", () -> new ItemStack(UniqueWeapons.POSEIDON_TRIDENT)));
         ENTRIES.add(new Entry("twilight_scythe", "黄昏の鎌（ハルパー）", () -> new ItemStack(UniqueWeapons.TWILIGHT_SCYTHE)));
+        ENTRIES.add(new Entry("aegis", "守護の盾 アイギス", () -> new ItemStack(UniqueWeapons.AEGIS)));
+        ENTRIES.add(new Entry("oriflamme", "王権の軍旗 オリフラム", () -> new ItemStack(UniqueWeapons.ORIFLAMME)));
+        ENTRIES.add(new Entry("gleipnir", "縛鎖 グレイプニル", () -> new ItemStack(UniqueWeapons.GLEIPNIR)));
+        ENTRIES.add(new Entry("fragarach", "返答の剣 フラガラッハ", () -> new ItemStack(UniqueWeapons.FRAGARACH)));
     }
 
     private ItemCatalog() {
