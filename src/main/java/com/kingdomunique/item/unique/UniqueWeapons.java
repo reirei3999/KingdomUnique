@@ -12,6 +12,8 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 
+import java.util.List;
+
 /** 世界に一つだけの武器登録。 */
 public final class UniqueWeapons {
 
@@ -63,9 +65,27 @@ public final class UniqueWeapons {
                     .component(DataComponentTypes.ATTRIBUTE_MODIFIERS,
                             SwordItem.createAttributeModifiers(ToolMaterials.DIAMOND, 3, -2.6F))));
 
+    public static final AegisItem AEGIS = register("aegis", new AegisItem(base("aegis", 2500)));
+
+    public static final OriflammeItem ORIFLAMME = register("oriflamme",
+            new OriflammeItem(ToolMaterials.DIAMOND, base("oriflamme", 2500)
+                    .component(DataComponentTypes.ATTRIBUTE_MODIFIERS,
+                            SwordItem.createAttributeModifiers(ToolMaterials.DIAMOND, 3, -2.6F))));
+
+    public static final GleipnirItem GLEIPNIR = register("gleipnir",
+            new GleipnirItem(ToolMaterials.DIAMOND, base("gleipnir", 2500)
+                    .component(DataComponentTypes.ATTRIBUTE_MODIFIERS,
+                            SwordItem.createAttributeModifiers(ToolMaterials.DIAMOND, 3, -2.4F))));
+
+    public static final FragarachItem FRAGARACH = register("fragarach",
+            new FragarachItem(ToolMaterials.DIAMOND, base("fragarach", 2500)
+                    .component(DataComponentTypes.ATTRIBUTE_MODIFIERS,
+                            SwordItem.createAttributeModifiers(ToolMaterials.DIAMOND, 3, -2.4F))));
+
     public static final String[] ALL_IDS = {
             "excalibur", "gae_bolg", "muramasa", "apollo_bow", "mjolnir", "chronos_dagger",
-            "kusanagi", "poseidon_trident", "twilight_scythe", "trishula"
+            "kusanagi", "poseidon_trident", "twilight_scythe", "trishula",
+            "aegis", "oriflamme", "gleipnir", "fragarach"
     };
 
     private static Item.Settings base(String uniqueId, int durability) {
@@ -78,6 +98,22 @@ public final class UniqueWeapons {
                         Text.translatable("item.kingdomunique." + uniqueId)
                                 .styled(style -> style.withColor(Formatting.GOLD)
                                         .withBold(true).withItalic(false)));
+    }
+
+    public static boolean isKingdomWeapon(String id) {
+        return switch (id) {
+            case "aegis", "oriflamme", "gleipnir", "fragarach" -> true;
+            default -> false;
+        };
+    }
+
+    public static void appendKingdomWeaponTooltip(List<Text> tooltip, String id) {
+        String key = "item.kingdomunique." + id;
+        tooltip.add(Text.literal(""));
+        tooltip.add(Text.translatable("tooltip.kingdomunique.mythic_weapon").formatted(Formatting.GOLD, Formatting.BOLD));
+        tooltip.add(Text.translatable(key + ".controls").formatted(Formatting.YELLOW));
+        tooltip.add(Text.translatable(key + ".effect").formatted(Formatting.AQUA));
+        tooltip.add(Text.translatable(key + ".acquisition").formatted(Formatting.GRAY));
     }
 
     private static <T extends Item> T register(String path, T item) {

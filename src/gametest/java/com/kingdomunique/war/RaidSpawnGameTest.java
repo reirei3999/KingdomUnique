@@ -4,8 +4,11 @@ import com.kingdomunique.kingdom.KingdomData;
 import com.kingdomunique.kingdom.PolicyData;
 import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.network.ClientConnection;
 import net.minecraft.network.NetworkSide;
 import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
@@ -255,6 +258,62 @@ public final class RaidSpawnGameTest {
                 context.assertTrue(checked > 0, "Expected marching illagers, got " + raiders.size() + " raiders");
             } finally {
                 cleanup(current, kingdoms, king, raiders);
+            }
+            context.complete();
+        });
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "raid_stall", tickLimit = 400)
+    public void stalledRaiderIsMovedAheadTowardKingdomCenter(TestContext context) throws Exception {
+        ServerWorld world = context.getWorld();
+        ServerPlayerEntity king = player(world);
+        // 経路の見つからない場所（ガラスの檻）に閉じ込められた敵を再現する。
+        for (int x = 0; x <= 2; x++) {
+            for (int z = 0; z <= 2; z++) {
+                for (int y = 0; y <= 3; y++) {
+                    boolean inside = x == 1 && z == 1 && (y == 1 || y == 2);
+                    context.setBlockState(new BlockPos(x, y, z), inside ? Blocks.AIR : Blocks.GLASS);
+                }
+            }
+        }
+        BlockPos cell = context.getAbsolutePos(new BlockPos(1, 1, 1));
+        int centerX = cell.getX() + 48;
+        int centerZ = cell.getZ();
+        KingdomData kingdoms = KingdomData.getOrCreate(world);
+        kingdoms.put(king.getUuid(), new KingdomData.KingdomInfo(
+                centerX, centerZ, 0, 10, 0, false, 0, true, 100, true, ""));
+        PolicyData policies = PolicyData.getOrCreate(world);
+        List<Entity> raiders = new ArrayList<>();
+        MobEntity raider = EntityType.VINDICATOR.create(world);
+        raider.refreshPositionAndAngles(cell.getX() + 0.5D, cell.getY(), cell.getZ() + 0.5D, 0.0F, 0.0F);
+        raider.addCommandTag("ku_raid_" + king.getUuid());
+        raider.setPersistent();
+        world.spawnEntity(raider);
+        raiders.add(raider);
+        policies.setRaiders(king.getUuid(), List.of(raider.getUuid()));
+        policies.put(king.getUuid(), policies.getOrCreate(king.getUuid()).withRaid(true, 7));
+        double start = Math.sqrt(raider.squaredDistanceTo(centerX + 0.5D, raider.getY(), centerZ + 0.5D));
+
+        var march = RaidSystem.class.getDeclaredMethod("marchRaiders", ServerWorld.class, UUID.class);
+        march.setAccessible(true);
+        context.runAtEveryTick(() -> {
+            if (world.getTime() % 20L == 0L) {
+                try {
+                    march.invoke(null, world, king.getUuid());
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        });
+        context.waitAndRun(300L, () -> {
+            try {
+                double distance = Math.sqrt(raider.squaredDistanceTo(centerX + 0.5D, raider.getY(), centerZ + 0.5D));
+                context.assertTrue(raider.isAlive(), "The stalled raider must stay alive");
+                context.assertTrue(distance < start - 8.0D,
+                        "A stalled raider must be moved toward the center, still " + Math.round(distance)
+                                + " of " + Math.round(start) + " blocks away");
+            } finally {
+                cleanup(policies, kingdoms, king, raiders);
             }
             context.complete();
         });

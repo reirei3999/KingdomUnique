@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "kingdomunique:item/aegis"
+  },
+  "overrides": [
+    {"predicate": {"kingdomunique:blocking": 1}, "model": "kingdomunique:item/aegis_blocking"}
+  ]
+}

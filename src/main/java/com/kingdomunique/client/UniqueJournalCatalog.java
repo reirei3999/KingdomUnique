@@ -9,6 +9,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.text.Text;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,6 +53,15 @@ final class UniqueJournalCatalog {
     private static List<Entry> weapons() {
         List<Entry> entries = new ArrayList<>();
         for (String id : UniqueWeapons.ALL_IDS) {
+            if (UniqueWeapons.isKingdomWeapon(id)) {
+                String key = "item.kingdomunique." + id;
+                entries.add(new Entry(id, Text.translatable(key).getString(), "ユニーク武器",
+                        UniqueWeaponManager.createStackForId(id), Section.WEAPON,
+                        Text.translatable(key + ".controls").getString(),
+                        List.of(Text.translatable(key + ".effect").getString()),
+                        Text.translatable(key + ".acquisition").getString()));
+                continue;
+            }
             entries.add(new Entry(id, weaponName(id), "ユニーク武器", UniqueWeaponManager.createStackForId(id),
                     Section.WEAPON, weaponControls(id), weaponEffects(id), weaponAcquisition(id)));
         }
