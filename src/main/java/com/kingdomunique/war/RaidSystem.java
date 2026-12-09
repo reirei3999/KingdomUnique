@@ -6,6 +6,7 @@ import com.kingdomunique.kingdom.KingdomData;
 import com.kingdomunique.kingdom.KingdomManager;
 import com.kingdomunique.kingdom.PolicyData;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
@@ -56,8 +57,6 @@ public final class RaidSystem {
     /** この回数の進軍更新（1回20tick）のあいだ中心へ近づけなかった敵は、先の地表へ移す。 */
     private static final int MARCH_STALL_LIMIT = 8;
     private static final double MARCH_PROGRESS = 1.0D;
-    /** 王の再ログイン時などに、未ロードになった敵を読み込み直すための最後の位置。 */
-    private static final Map<UUID, Map<UUID, ChunkPos>> LAST_RAIDER_CHUNKS = new HashMap<>();
     /** 敵ごとの中心への最短距離と、それ以来近づけていない進軍更新の回数。 */
     private static final Map<UUID, Map<UUID, MarchProgress>> MARCH_PROGRESS_BY_OWNER = new HashMap<>();
 
@@ -70,6 +69,24 @@ public final class RaidSystem {
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(RaidSystem::onTick);
         ServerEntityEvents.ENTITY_UNLOAD.register(RaidSystem::onEntityUnload);
+        ServerLifecycleEvents.SERVER_STOPPING.register(RaidSystem::onServerStopping);
+    }
+
+    /** 停止時のアンロードは保存の後に起きるので、読み込まれている敵の位置を保存前に記録する（王の不在中に動いた敵も含む）。 */
+    private static void onServerStopping(MinecraftServer server) {
+        ServerWorld overworld = server.getOverworld();
+        if (overworld == null) {
+            return;
+        }
+        PolicyData data = PolicyData.getOrCreate(overworld);
+        if (!data.hasTrackedRaiders()) {
+            return;
+        }
+        for (Entity entity : overworld.iterateEntities()) {
+            if (hasRaidTag(entity)) {
+                data.setRaiderChunk(entity.getUuid(), entity.getChunkPos());
+            }
+        }
     }
 
     /** チャンクごと保存された敵は記録に残し、倒された・離脱した・味方化した敵だけを外す。 */
@@ -92,16 +109,7 @@ public final class RaidSystem {
             return;
         }
         // 王の不在中に他のプレイヤーの近くで保存された場合も、その位置から読み込み直せるようにする。
-        for (String t : entity.getCommandTags()) {
-            if (t.startsWith("ku_raid_")) {
-                try {
-                    UUID owner = UUID.fromString(t.substring("ku_raid_".length()));
-                    LAST_RAIDER_CHUNKS.computeIfAbsent(owner, k -> new HashMap<>())
-                            .put(entity.getUuid(), entity.getChunkPos());
-                } catch (IllegalArgumentException ignored) {
-                }
-            }
-        }
+        data.setRaiderChunk(entity.getUuid(), entity.getChunkPos());
     }
 
     private static boolean hasRaidTag(Entity entity) {
@@ -173,6 +181,7 @@ public final class RaidSystem {
         double power = 1.0D + Math.min(2.0D, citizens * 0.05D);
         int spawned = 0;
         List<UUID> raiderIds = new ArrayList<>();
+        List<MobEntity> raiders = new ArrayList<>();
 
         for (int i = 0; i < count; i++) {
             double angle = i * 2.0D * Math.PI / count;
@@ -208,11 +217,16 @@ public final class RaidSystem {
             strengthen(mob, power);
             if (world.spawnEntity(mob)) {
                 raiderIds.add(mob.getUuid());
+                raiders.add(mob);
                 spawned++;
             }
         }
 
         data.setRaiders(king.getUuid(), raiderIds);
+        // サーバー停止時のアンロードは保存の後に起きるので、出現位置を先に永続化しておく（再起動後の進軍再開用）。
+        for (MobEntity raider : raiders) {
+            data.setRaiderChunk(raider.getUuid(), raider.getChunkPos());
+        }
         var started = state.withRaid(true, day);
         data.put(king.getUuid(), spawned == 0 ? started.withRaidCasualty() : started);
         world.getServer().getPlayerManager().broadcast(
@@ -225,13 +239,11 @@ public final class RaidSystem {
     /** 国境に出た襲撃軍を王国の中心へ進軍させる。標的を見つけた敵はそのまま戦わせる。 */
     private static void marchRaiders(ServerWorld world, UUID owner) {
         BlockPos center = KingdomManager.centerOf(world, owner);
-        var tracked = PolicyData.getOrCreate(world).raiders(owner);
-        Map<UUID, ChunkPos> lastChunks = LAST_RAIDER_CHUNKS.computeIfAbsent(owner, k -> new HashMap<>());
-        lastChunks.keySet().retainAll(tracked);
+        PolicyData data = PolicyData.getOrCreate(world);
+        var tracked = data.raiders(owner);
         Map<UUID, MarchProgress> progress = MARCH_PROGRESS_BY_OWNER.computeIfAbsent(owner, k -> new HashMap<>());
         progress.keySet().retainAll(tracked);
         if (center == null || tracked.isEmpty()) {
-            LAST_RAIDER_CHUNKS.remove(owner);
             MARCH_PROGRESS_BY_OWNER.remove(owner);
             return;
         }
@@ -239,7 +251,7 @@ public final class RaidSystem {
         for (UUID id : tracked) {
             Entity entity = world.getEntity(id);
             if (entity == null) {
-                ChunkPos last = lastChunks.get(id);
+                ChunkPos last = data.raiderChunk(id);
                 if (last != null) {
                     world.getChunkManager().addTicket(RAID_MARCH_TICKET, last, MARCH_TICKET_RADIUS, last);
                 }
@@ -249,7 +261,7 @@ public final class RaidSystem {
                 continue;
             }
             ChunkPos chunk = mob.getChunkPos();
-            lastChunks.put(id, chunk);
+            data.setRaiderChunk(id, chunk);
             world.getChunkManager().addTicket(RAID_MARCH_TICKET, chunk, MARCH_TICKET_RADIUS, chunk);
             if (mob.getTarget() != null) {
                 progress.remove(id);
