@@ -234,6 +234,12 @@ public final class MythicAwakeningGameTest {
         context.assertEquals(MythicAwakeningRegistry.getSpec(customId).targetForStage(2), 20,
                 "Registered spec target must be returned");
 
+        // 既存の全14神話武器（新武器4種を含む）に専用覚醒仕様が登録されていること。
+        for (String weaponId : UniqueWeapons.ALL_IDS) {
+            context.assertTrue(MythicAwakeningRegistry.hasCustomSpec(weaponId),
+                    "All mythic weapons must have a custom awakening spec: " + weaponId);
+        }
+
         // 未登録の神話武器IDでもデフォルト仕様で動作する。
         WeaponAwakeningSpec fallback = MythicAwakeningRegistry.getSpec("unregistered_future_weapon");
         context.assertEquals(fallback.targetForStage(1), 30,

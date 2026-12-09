@@ -161,5 +161,41 @@ public final class MythicAwakeningRegistry {
                 "着弾爆発で周囲の敵を5秒燃焼させ、ワープ後に耐性I（5秒）を得る",
                 DEFAULT_STAGE_COSTS
         ));
+        register(new WeaponAwakeningSpec(
+                "aegis",
+                new int[]{10, 25, 50},
+                "アイギスで攻撃を防ぎ国民を守護",
+                "守護範囲（8→14m）・耐性時間（3→6秒）・CT短縮（20→11秒）",
+                "神域の加護",
+                "ガード発動時に周囲の国民へ再生I（4秒）も付与",
+                DEFAULT_STAGE_COSTS
+        ));
+        register(new WeaponAwakeningSpec(
+                "oriflamme",
+                new int[]{15, 40, 80},
+                "オリフラムで自国兵士を鼓舞（累計人数）",
+                "鼓舞範囲（24→36m）・効果時間（10→16秒）・CT短縮（60→30秒）",
+                "王軍の突撃",
+                "鼓舞時に兵士へ再生I（6秒）、自身へ攻撃力上昇I（6秒）を付与",
+                DEFAULT_STAGE_COSTS
+        ));
+        register(new WeaponAwakeningSpec(
+                "gleipnir",
+                new int[]{10, 25, 50},
+                "グレイプニルで敵を拘束",
+                "射程（12→18m）・拘束時間（3→4.5秒 / 対人1.5→2.25秒）・CT短縮（30→18秒）",
+                "神縛の重圧",
+                "拘束した敵に弱体化I（5秒）と発光（5秒）を追加",
+                DEFAULT_STAGE_COSTS
+        ));
+        register(new WeaponAwakeningSpec(
+                "fragarach",
+                new int[]{20, 50, 100},
+                "フラガラッハの追尾弾を敵に命中",
+                "追尾弾威力（2→5）・索敵および射程（12→18m）が上昇",
+                "応える双刃",
+                "追尾弾命中時に敵へ発光（4秒）と移動速度低下I（2秒）を付与",
+                DEFAULT_STAGE_COSTS
+        ));
     }
 }
