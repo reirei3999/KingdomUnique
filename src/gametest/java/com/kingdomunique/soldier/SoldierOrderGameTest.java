@@ -25,7 +25,7 @@ import net.minecraft.util.math.BlockPos;
 import java.util.UUID;
 
 public final class SoldierOrderGameTest {
-    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 40)
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "soldier_enhanced_sword", tickLimit = 40)
     public void enhancedSwordDamageCountsEnhancementOnce(TestContext context) {
         int y = 80;
         floor(context, y);
@@ -100,7 +100,7 @@ public final class SoldierOrderGameTest {
         });
     }
 
-    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 240)
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "soldier_hold_position", tickLimit = 240)
     public void soldierWaitsAfterMovingAndReturnsAfterCombat(TestContext context) {
         for (int x = 0; x <= 10; x++) {
             for (int z = 0; z <= 2; z++) {
