@@ -25,13 +25,17 @@ import net.minecraft.network.NetworkSide;
 import net.minecraft.network.packet.c2s.common.SyncedClientOptions;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.tag.BiomeTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.network.ConnectedClientData;
 import net.minecraft.server.network.ServerPlayNetworkHandler;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.state.property.Properties;
+import net.minecraft.structure.NetherFortressGenerator;
+import net.minecraft.structure.StructurePiecesList;
 import net.minecraft.structure.StructurePlacementData;
+import net.minecraft.structure.StructureStart;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.test.GameTest;
@@ -39,9 +43,11 @@ import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.biome.BiomeKeys;
+import net.minecraft.world.gen.structure.StructureKeys;
 
 import java.util.List;
 import java.util.UUID;
@@ -777,6 +783,97 @@ public final class VillagePlacementGameTest {
         context.assertTrue(cap == 10, "Starter houses must not raise the population cap, got " + cap);
         int max = com.kingdomunique.kingdom.PopulationManager.calculateMaxPopulation(world, uuid);
         context.assertTrue(max == 10, "Starter houses must not count toward the growth cap, got " + max);
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "village_structure_overlap")
+    public void starterVillageAvoidsSurfaceWorldgenStructuresButAllowsDeepOnes(TestContext context) {
+        ServerWorld world = context.getWorld();
+        BlockPos center = IsolatedArea.center(context, "village_structure_overlap", 180);
+        for (int x = -40; x <= 40; x++) {
+            for (int z = -44; z <= 40; z++) {
+                world.setBlockState(center.add(x, 0, z), Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
+            }
+        }
+        context.assertTrue(VillageSiteFinder.suitableCenter(world, center.getX(), center.getZ()) != null,
+                "Flat stone site without worldgen structures must be suitable");
+
+        var mansion = world.getRegistryManager().get(RegistryKeys.STRUCTURE).get(StructureKeys.MANSION);
+        context.assertTrue(mansion != null, "Mansion structure definition must exist");
+        BlockPos structureOrigin = center.add(24, 0, 24);
+        var chunk = world.getChunk(structureOrigin);
+        var section = ChunkSectionPos.from(structureOrigin);
+        var accessor = world.getStructureAccessor();
+        var savedStarts = new java.util.HashMap<>(chunk.getStructureStarts());
+        var savedReferences = new java.util.HashMap<>(chunk.getStructureReferences());
+        try {
+            BlockBox deepBox = new BlockBox(
+                    structureOrigin.getX(), center.getY() - 45, structureOrigin.getZ(),
+                    structureOrigin.getX() + 12, center.getY() - 25, structureOrigin.getZ() + 12);
+            var deepPiece = new NetherFortressGenerator.Bridge(0, world.random, deepBox, Direction.NORTH);
+            var deepStart = new StructureStart(mansion, new ChunkPos(structureOrigin), 0,
+                    new StructurePiecesList(List.of(deepPiece)));
+            deepStart.getBoundingBox();
+            accessor.setStructureStart(section, mansion, deepStart, chunk);
+            accessor.addStructureReference(section, mansion, new ChunkPos(structureOrigin).toLong(), chunk);
+            context.assertTrue(VillageSiteFinder.suitableCenter(world, center.getX(), center.getZ()) != null,
+                    "Deep underground structures well below the village must not block placement");
+
+            deepPiece.translate(0, 45, 0);
+            context.assertTrue(VillageSiteFinder.suitableCenter(world, center.getX(), center.getZ()) == null,
+                    "A piece shifted up onto the hill after start bounding box caching must reject the site");
+
+            BlockBox surfaceBox = new BlockBox(
+                    structureOrigin.getX(), center.getY() - 4, structureOrigin.getZ(),
+                    structureOrigin.getX() + 24, center.getY() + 24, structureOrigin.getZ() + 24);
+            var surfaceStart = new StructureStart(mansion, new ChunkPos(structureOrigin), 0,
+                    new StructurePiecesList(List.of(
+                            new NetherFortressGenerator.Bridge(0, world.random, surfaceBox, Direction.NORTH))));
+            accessor.setStructureStart(section, mansion, surfaceStart, chunk);
+            accessor.addStructureReference(section, mansion, new ChunkPos(structureOrigin).toLong(), chunk);
+            context.assertTrue(VillageSiteFinder.suitableCenter(world, center.getX(), center.getZ()) == null,
+                    "A surface woodland mansion overlapping the village clearance must reject the site");
+            context.assertTrue(VillageBuilder.planVillage(world, center.getX(), center.getZ()) == null,
+                    "Village planning must reject sites overlapping a surface worldgen structure");
+            var result = VillageBuilder.generateVillage(world, center.getX(), center.getZ(), null);
+            context.assertTrue(result.placedBuildings() == 0 && result.buildings().isEmpty(),
+                    "Village generation must not place buildings on a site overlapping a woodland mansion");
+        } finally {
+            chunk.setStructureStarts(savedStarts);
+            chunk.setStructureReferences(savedReferences);
+        }
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "village_well_no_jigsaw")
+    public void starterVillageWellReplacesJigsawBlocks(TestContext context) {
+        ServerWorld world = context.getWorld();
+        BlockPos center = IsolatedArea.center(context, "village_well_no_jigsaw", 100);
+        for (int x = -32; x <= 32; x++) {
+            for (int z = -40; z <= 32; z++) {
+                world.setBlockState(center.add(x, 0, z), Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
+            }
+        }
+        var plan = VillageBuilder.planVillage(world, center.getX(), center.getZ());
+        context.assertTrue(plan != null && plan.well() != null && plan.well().template() != null,
+                "Starter village must plan a template-based well");
+        var well = plan.well();
+        BlockPos wellOrigin = well.plot().add(1, -1, 1);
+        var size = well.template().getSize();
+
+        var result = VillageBuilder.generateVillage(world, center.getX(), center.getZ(), null);
+        context.assertTrue(result.placedBuildings() > 0, "Starter village must place buildings");
+
+        for (BlockPos pos : BlockPos.iterate(
+                wellOrigin.getX(), wellOrigin.getY(), wellOrigin.getZ(),
+                wellOrigin.getX() + size.getX() - 1, wellOrigin.getY() + size.getY() - 1,
+                wellOrigin.getZ() + size.getZ() - 1)) {
+            context.assertFalse(world.getBlockState(pos).isOf(Blocks.JIGSAW),
+                    "Starter village well must not leave exposed jigsaw blocks at " + pos);
+        }
+        BlockPos replacedCorner = wellOrigin.add(3, 2, 0);
+        context.assertTrue(world.getBlockState(replacedCorner).isOf(Blocks.COBBLESTONE),
+                "The well_bottom jigsaw block must be replaced with its cobblestone final_state at " + replacedCorner);
+        context.complete();
     }
 
     private static BlockBox box(VillageBuilder.StarterBuilding building) {
