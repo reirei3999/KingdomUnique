@@ -14,6 +14,7 @@ import com.kingdomunique.item.unique.UniqueWeapons;
 import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import com.kingdomunique.item.unique.awakening.MythicAwakeningRegistry;
 import com.kingdomunique.kingdom.KingdomManager;
+import com.kingdomunique.war.RaidSystem;
 import com.kingdomunique.network.DetonatePayload;
 import com.kingdomunique.util.EnhancementUtil;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -67,12 +68,14 @@ public final class FinalEventHandler {
     private static void onDeath(LivingEntity entity, DamageSource source) {
         if (entity instanceof VillagerEntity villager && villager.getWorld() instanceof ServerWorld world) {
             UniqueWeaponTriggers.onVillagerDeath(villager, world);
+            RaidSystem.onCitizenDeath(world, villager);
         }
         if (!(source.getAttacker() instanceof ServerPlayerEntity player)) {
             return;
         }
         UniqueArmorTriggers.onKill(player, entity, source);
         UniqueWeaponTriggers.onKill(player, entity);
+        UniqueWeaponTriggers.onReflectedFireballKill(player, entity, source);
         ItemStack held = player.getMainHandStack();
         String id = held.get(ModDataComponents.UNIQUE_WEAPON_ID);
         if (id == null && held.isOf(com.kingdomunique.item.ModItems.SLAUGHTER_BLADE)) {

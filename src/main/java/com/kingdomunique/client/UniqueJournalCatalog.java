@@ -11,6 +11,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.text.Text;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,15 +55,26 @@ final class UniqueJournalCatalog {
     private static List<Entry> weapons() {
         List<Entry> entries = new ArrayList<>();
         for (String id : UniqueWeapons.ALL_IDS) {
-            List<String> effects = new ArrayList<>(weaponEffects(id));
             WeaponAwakeningSpec spec = MythicAwakeningRegistry.getSpec(id);
-            effects.add("【段階覚醒 I〜III】偉業: " + spec.featSummaryJa()
+            String awakeningLine1 = "【段階覚醒 I〜III】偉業: " + spec.featSummaryJa()
                     + "（目標: " + spec.targetForStage(1) + " / "
                     + spec.targetForStage(2) + " / " + spec.targetForStage(3)
-                    + "）。自国鍛冶工房の鍛冶台で素材を納めて覚醒。");
-            effects.add("段階強化: " + spec.stageBonusSummaryJa()
+                    + "）。自国鍛冶工房の鍛冶台で素材を納めて覚醒。";
+            String awakeningLine2 = "段階強化: " + spec.stageBonusSummaryJa()
                     + "。覚醒III《" + spec.stage3AbilityNameJa() + "》: "
-                    + spec.stage3AbilityDescJa());
+                    + spec.stage3AbilityDescJa();
+            if (UniqueWeapons.isKingdomWeapon(id)) {
+                String key = "item.kingdomunique." + id;
+                entries.add(new Entry(id, Text.translatable(key).getString(), "ユニーク武器",
+                        UniqueWeaponManager.createStackForId(id), Section.WEAPON,
+                        Text.translatable(key + ".controls").getString(),
+                        List.of(Text.translatable(key + ".effect").getString(), awakeningLine1, awakeningLine2),
+                        Text.translatable(key + ".acquisition").getString()));
+                continue;
+            }
+            List<String> effects = new ArrayList<>(weaponEffects(id));
+            effects.add(awakeningLine1);
+            effects.add(awakeningLine2);
             entries.add(new Entry(id, weaponName(id), "ユニーク武器", UniqueWeaponManager.createStackForId(id),
                     Section.WEAPON, weaponControls(id), List.copyOf(effects), weaponAcquisition(id)));
         }

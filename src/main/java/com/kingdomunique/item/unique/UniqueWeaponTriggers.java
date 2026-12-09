@@ -1,5 +1,7 @@
 package com.kingdomunique.item.unique;
 
+import com.kingdomunique.building.BuildingType;
+import com.kingdomunique.building.KingdomBuildingState;
 import com.kingdomunique.component.ModDataComponents;
 import com.kingdomunique.data.PlayerStatsData;
 import com.kingdomunique.data.WeaponAcquisitionData;
@@ -13,9 +15,12 @@ import net.minecraft.entity.LightningEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.boss.WitherEntity;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
+import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.entity.damage.DamageTypes;
 import net.minecraft.entity.mob.ElderGuardianEntity;
 import net.minecraft.entity.mob.EndermanEntity;
 import net.minecraft.entity.passive.VillagerEntity;
+import net.minecraft.entity.projectile.FireballEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.MinecraftServer;
@@ -29,6 +34,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import net.minecraft.village.raid.Raid;
 import net.minecraft.world.gen.structure.OceanMonumentStructure;
+import net.minecraft.world.gen.structure.StructureKeys;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -53,6 +59,18 @@ public final class UniqueWeaponTriggers {
                 grant(player, "excalibur");
             }
             tickGaeBolg(player);
+            if (server.getOverworld().getTime() % 20 == 0) {
+                checkOriflamme(player);
+            }
+        }
+    }
+
+    public static void checkOriflamme(ServerPlayerEntity player) {
+        if (!isClaimed(player, "oriflamme")
+                && KingdomManager.getOrCreate(player).population() >= 30
+                && KingdomBuildingState.get(player.getServer().getOverworld())
+                        .hasCompletedBuilding(player.getUuid(), BuildingType.ROYAL_PALACE)) {
+            grant(player, "oriflamme");
         }
     }
 
@@ -107,6 +125,11 @@ public final class UniqueWeaponTriggers {
         }
 
         if (victim.getWorld() instanceof ServerWorld world && world.getRegistryKey() == World.OVERWORLD) {
+            if (victim.getType() == EntityType.WARDEN && !isClaimed(player, "gleipnir")
+                    && world.getStructureAccessor().getStructureContaining(victim.getBlockPos(),
+                            entry -> entry.matchesKey(StructureKeys.ANCIENT_CITY)).hasChildren()) {
+                grant(player, "gleipnir");
+            }
             if (victim instanceof EndermanEntity && !isClaimed(player, "twilight_scythe")
                     && isOverworldNight(world) && world.getMoonPhase() == 4
                     && WeaponAcquisitionData.getOrCreate(world).recordNewMoonKill(player.getUuid()) >= 20) {
@@ -121,6 +144,18 @@ public final class UniqueWeaponTriggers {
                 }
             }
         }
+    }
+
+    public static void onReflectedFireballKill(ServerPlayerEntity player, LivingEntity victim, DamageSource source) {
+        if (victim.getType() == EntityType.GHAST && source.isOf(DamageTypes.FIREBALL)
+                && source.getSource() instanceof FireballEntity && source.getAttacker() == player
+                && !isClaimed(player, "fragarach")) {
+            grant(player, "fragarach");
+        }
+    }
+
+    public static void onCasualtyFreeGreatRaidWon(ServerPlayerEntity king) {
+        grant(king, "aegis");
     }
 
     public static void markMonumentGuardian(Entity guardian) {

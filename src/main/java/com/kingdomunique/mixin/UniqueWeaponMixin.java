@@ -2,6 +2,7 @@ package com.kingdomunique.mixin;
 
 import com.kingdomunique.item.unique.UniqueWeaponManager;
 import com.kingdomunique.item.unique.UniqueWeapons;
+import com.kingdomunique.item.unique.GleipnirItem;
 import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
@@ -13,10 +14,26 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** 一点モノ武器のダメージ・回復・時間停止ギミック。 */
 @Mixin(LivingEntity.class)
 public abstract class UniqueWeaponMixin {
+
+    @Inject(method = "damage", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/entity/LivingEntity;damageShield(F)V"))
+    private void kingdomUnique$aegisBlock(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof ServerPlayerEntity player && player.getActiveItem().isOf(UniqueWeapons.AEGIS)) {
+            UniqueWeapons.AEGIS.onBlock(player);
+        }
+    }
+
+    @Inject(method = "jump", at = @At("HEAD"), cancellable = true)
+    private void kingdomUnique$boundJump(CallbackInfo ci) {
+        if (((LivingEntity) (Object) this).hasStatusEffect(GleipnirItem.BOUND)) {
+            ci.cancel();
+        }
+    }
 
     @Inject(method = "swingHand(Lnet/minecraft/util/Hand;Z)V", at = @At("TAIL"))
     private void kingdomUnique$windSlash(Hand hand, boolean fromServerPlayer, CallbackInfo ci) {

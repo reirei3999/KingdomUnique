@@ -220,6 +220,10 @@ public final class UniqueWeaponManager {
             case "kusanagi" -> new ItemStack(UniqueWeapons.KUSANAGI);
             case "poseidon_trident" -> new ItemStack(UniqueWeapons.POSEIDON_TRIDENT);
             case "twilight_scythe" -> new ItemStack(UniqueWeapons.TWILIGHT_SCYTHE);
+            case "aegis" -> new ItemStack(UniqueWeapons.AEGIS);
+            case "oriflamme" -> new ItemStack(UniqueWeapons.ORIFLAMME);
+            case "gleipnir" -> new ItemStack(UniqueWeapons.GLEIPNIR);
+            case "fragarach" -> new ItemStack(UniqueWeapons.FRAGARACH);
             default -> new ItemStack(UniqueWeapons.CHRONOS_DAGGER);
         };
     }
