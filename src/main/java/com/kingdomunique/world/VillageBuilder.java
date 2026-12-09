@@ -14,6 +14,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.structure.StructurePlacementData;
 import net.minecraft.structure.StructureTemplate;
 import net.minecraft.structure.StructureTemplateManager;
+import net.minecraft.structure.processor.JigsawReplacementStructureProcessor;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.BlockMirror;
 import net.minecraft.util.BlockRotation;
@@ -149,6 +150,9 @@ public final class VillageBuilder {
     }
 
     private static VillagePlan planVillage(ServerWorld world, int centerX, int centerZ, boolean owned) {
+        if (VillageTerrain.overlapsWorldgenStructure(world, centerX, surfaceY(world, centerX, centerZ), centerZ)) {
+            return null;
+        }
         BlockPos hallOrigin = TownHallBuilder.findVillageOrigin(world, centerX, centerZ);
         if (hallOrigin == null) {
             return null;
@@ -181,8 +185,31 @@ public final class VillageBuilder {
         }
 
         BlockPos farm = reservePlot(world, centerX - 3, centerZ + 12, 7, 5, reserved);
+        if (VillageTerrain.overlapsWorldgenStructure(world, plannedStructureBounds(reserved))) {
+            return null;
+        }
         BlockPos warehouse = owned ? reserveStarterWarehouse(world, centerX, centerZ, reserved) : null;
         return new VillagePlan(hallOrigin, well, List.copyOf(buildings), farm, warehouse);
+    }
+
+    private static BlockBox plannedStructureBounds(List<BlockBox> reserved) {
+        int minX = Integer.MAX_VALUE;
+        int minY = Integer.MAX_VALUE;
+        int minZ = Integer.MAX_VALUE;
+        int maxX = Integer.MIN_VALUE;
+        int maxY = Integer.MIN_VALUE;
+        int maxZ = Integer.MIN_VALUE;
+        for (BlockBox box : reserved) {
+            minX = Math.min(minX, box.getMinX());
+            minY = Math.min(minY, box.getMinY());
+            minZ = Math.min(minZ, box.getMinZ());
+            maxX = Math.max(maxX, box.getMaxX());
+            maxY = Math.max(maxY, box.getMaxY());
+            maxZ = Math.max(maxZ, box.getMaxZ());
+        }
+        return new BlockBox(
+                minX - VillageTerrain.STRUCTURE_MARGIN, minY - 16, minZ - VillageTerrain.STRUCTURE_MARGIN,
+                maxX + VillageTerrain.STRUCTURE_MARGIN, maxY + 32, maxZ + VillageTerrain.STRUCTURE_MARGIN);
     }
 
     private static BlockPos reserveStarterWarehouse(ServerWorld world, int centerX, int centerZ,
@@ -191,8 +218,11 @@ public final class VillageBuilder {
         int[][] candidates = {{centerX + 8, centerZ - 3}, {centerX - 8 - size, centerZ - 3},
                 {centerX - 3, centerZ + 8}};
         for (int[] candidate : candidates) {
-            BlockPos plot = reservePlot(world, candidate[0], candidate[1], size, size, reserved);
+            BlockPos plot = VillageTerrain.findPlot(world, candidate[0], candidate[1], size, size, 12, reserved,
+                    footprint -> !VillageTerrain.overlapsWorldgenStructure(
+                            world, plannedStructureBounds(List.of(footprint))));
             if (plot != null) {
+                reserved.add(VillageTerrain.footprint(plot, size, size));
                 return plot;
             }
         }
@@ -255,7 +285,8 @@ public final class VillageBuilder {
             for (int z = frontZ; z < dims[2]; z++) {
                 BlockPos surface = StructureRotationUtil.transformPos(building.origin(), x, -1, z,
                         dims[0], dims[2], building.facing());
-                if (world.getBlockState(surface.up()).isAir() && world.getBlockState(surface.up(2)).isAir()) {
+                if (world.getBlockState(surface.up()).isReplaceable()
+                        && world.getBlockState(surface.up(2)).isReplaceable()) {
                     surfaces.put(roadColumn(surface), surface);
                 }
             }
@@ -449,7 +480,8 @@ public final class VillageBuilder {
                 .setMirror(BlockMirror.NONE)
                 .setIgnoreEntities(true)
                 .setInitializeMobs(false)
-                .setUpdateNeighbors(true);
+                .setUpdateNeighbors(true)
+                .addProcessor(JigsawReplacementStructureProcessor.INSTANCE);
         return template.place(world, pos, BlockPos.ORIGIN, data, world.getRandom(), Block.NOTIFY_ALL);
     }
 

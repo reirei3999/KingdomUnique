@@ -7,20 +7,63 @@ import net.minecraft.block.PlantBlock;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.structure.StructurePiece;
+import net.minecraft.structure.StructureStart;
 import net.minecraft.util.math.BlockBox;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.world.Heightmap;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 final class VillageTerrain {
+    static final int STRUCTURE_CLEARANCE = 48;
+    static final int STRUCTURE_MARGIN = 16;
+    private static final int STRUCTURE_BELOW_MARGIN = 16;
+    private static final int STRUCTURE_ABOVE_MARGIN = 32;
+
     private VillageTerrain() {
+    }
+
+    static boolean overlapsWorldgenStructure(ServerWorld world, int centerX, int surfaceY, int centerZ) {
+        return overlapsWorldgenStructure(world, new BlockBox(
+                centerX - STRUCTURE_CLEARANCE, surfaceY - STRUCTURE_BELOW_MARGIN, centerZ - STRUCTURE_CLEARANCE,
+                centerX + STRUCTURE_CLEARANCE, surfaceY + STRUCTURE_ABOVE_MARGIN, centerZ + STRUCTURE_CLEARANCE));
+    }
+
+    static boolean overlapsWorldgenStructure(ServerWorld world, BlockBox area) {
+        var accessor = world.getStructureAccessor();
+        int minChunkX = area.getMinX() >> 4;
+        int maxChunkX = area.getMaxX() >> 4;
+        int minChunkZ = area.getMinZ() >> 4;
+        int maxChunkZ = area.getMaxZ() >> 4;
+        for (int cx = minChunkX; cx <= maxChunkX; cx++) {
+            for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
+                for (StructureStart start : accessor.getStructureStarts(new ChunkPos(cx, cz), structure -> true)) {
+                    if (!start.hasChildren()) {
+                        continue;
+                    }
+                    for (StructurePiece piece : start.getChildren()) {
+                        if (piece.getBoundingBox().intersects(area)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     static BlockPos findPlot(ServerWorld world, int x, int z, int width, int depth, int radius,
                              List<BlockBox> occupied) {
+        return findPlot(world, x, z, width, depth, radius, occupied, box -> true);
+    }
+
+    static BlockPos findPlot(ServerWorld world, int x, int z, int width, int depth, int radius,
+                             List<BlockBox> occupied, Predicate<BlockBox> filter) {
         for (int r = 0; r <= radius; r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
@@ -34,7 +77,7 @@ final class VillageTerrain {
                         continue;
                     }
                     BlockPos plot = plot(world, minX, minZ, width, depth);
-                    if (plot != null) {
+                    if (plot != null && filter.test(footprint(plot, width, depth))) {
                         return plot;
                     }
                 }
