@@ -1,5 +1,6 @@
 package com.kingdomunique.soldier;
 
+import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
@@ -124,12 +125,20 @@ public class SoldierEquipmentScreenHandler extends ScreenHandler {
         soldier.setPersistent();
         // 専用NBTロックへも登録（空なら解除）。チャンク再ロード・再起動後も武器が残る。
         ItemStack weapon = equipment.getStack(0).copy();
+        if (MythicAwakening.isMythicWeapon(weapon)) {
+            weapon = ItemStack.EMPTY;
+            equipment.setStack(0, ItemStack.EMPTY);
+            soldier.equipStack(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        }
         if (soldier instanceof com.kingdomunique.entity.CitizenVillager holder) {
             holder.ku$setLockedWeapon(weapon);
         }
     }
 
-    private static boolean isWeaponOrTool(ItemStack stack) {
+    public static boolean isWeaponOrTool(ItemStack stack) {
+        if (MythicAwakening.isMythicWeapon(stack)) {
+            return false;
+        }
         var item = stack.getItem();
         return item instanceof SwordItem || item instanceof AxeItem || item instanceof TridentItem
                 || item instanceof MaceItem || item instanceof RangedWeaponItem

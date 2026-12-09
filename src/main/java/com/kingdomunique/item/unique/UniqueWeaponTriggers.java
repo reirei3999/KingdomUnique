@@ -174,7 +174,7 @@ public final class UniqueWeaponTriggers {
         return guardian.getBlockPos();
     }
 
-    static boolean isOverworldNight(World world) {
+    public static boolean isOverworldNight(World world) {
         long time = Math.floorMod(world.getTimeOfDay(), 24000);
         return world.getRegistryKey() == World.OVERWORLD && time >= 13000 && time < 23000;
     }

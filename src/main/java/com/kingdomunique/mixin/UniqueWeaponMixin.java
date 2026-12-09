@@ -3,8 +3,10 @@ package com.kingdomunique.mixin;
 import com.kingdomunique.item.unique.UniqueWeaponManager;
 import com.kingdomunique.item.unique.UniqueWeapons;
 import com.kingdomunique.item.unique.GleipnirItem;
+import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.damage.DamageSource;
+import net.minecraft.item.ItemStack;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.util.Hand;
 import org.spongepowered.asm.mixin.Mixin;
@@ -43,26 +45,39 @@ public abstract class UniqueWeaponMixin {
 
     @ModifyVariable(method = "damage", at = @At("HEAD"), argsOnly = true)
     private float kingdomUnique$uniqueWeaponDamage(float amount, DamageSource source) {
+        if (source.getSource() instanceof com.kingdomunique.item.unique.GaeBolgEntity gaeBolg) {
+            return amount * (2.5F + 0.30F * gaeBolg.getAwakeningStage());
+        }
         LivingEntity self = (LivingEntity) (Object) this;
         LivingEntity attacker = source.getAttacker() instanceof LivingEntity living ? living : null;
 
         if (attacker instanceof ServerPlayerEntity holder
                 && UniqueWeaponManager.held(holder, "excalibur")
                 && com.kingdomunique.kingdom.KingdomManager.isInTerritory(holder)) {
-            amount *= 1.8F;
+            int stage = MythicAwakening.getStage(holder.getMainHandStack());
+            amount *= 1.8F + 0.25F * stage;
         }
 
         if (attacker instanceof ServerPlayerEntity player) {
+            ItemStack held = player.getMainHandStack();
             if (UniqueWeaponManager.held(player, "gae_bolg")) {
-                amount *= 2.5F;
+                int stage = MythicAwakening.getStage(held);
+                amount *= 2.5F + 0.30F * stage;
             }
             if (UniqueWeaponManager.held(player, "muramasa")) {
-                player.heal(amount * 0.2F);
-                player.addExhaustion(0.02F);
+                int stage = MythicAwakening.getStage(held);
+                player.heal(amount * (0.20F + 0.04F * stage));
+                player.addExhaustion(stage >= MythicAwakening.MAX_STAGE ? 0.01F : 0.02F);
             }
-            if (UniqueWeaponManager.held(player, "chronos_dagger")
-                    && player.getRandom().nextFloat() < 0.2F) {
-                UniqueWeaponManager.freeze(self);
+            if (UniqueWeaponManager.held(player, "chronos_dagger")) {
+                int stage = MythicAwakening.getStage(held);
+                if (stage >= MythicAwakening.MAX_STAGE && UniqueWeaponManager.isFrozen(self)) {
+                    amount *= 1.35F;
+                }
+                if (player.getRandom().nextFloat() < 0.20F + 0.04F * stage) {
+                    UniqueWeaponManager.freeze(self, 500L + 100L * stage);
+                    MythicAwakening.addProgress(player, held, 1);
+                }
             }
         }
         return amount;

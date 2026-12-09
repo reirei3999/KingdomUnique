@@ -1,5 +1,6 @@
 package com.kingdomunique.item.unique;
 
+import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.ItemStack;
@@ -35,8 +36,21 @@ public final class AegisItem extends ShieldItem implements UniqueWeapon {
         if (now < nextRally.getOrDefault(holder, Long.MIN_VALUE)) {
             return;
         }
-        KingdomWeaponTargets.citizens(holder, 8, false).forEach(citizen ->
-                citizen.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, 60, 0)));
-        nextRally.put(holder, now + 400);
+        ItemStack stack = holder.getActiveItem().isOf(this)
+                ? holder.getActiveItem() : UniqueWeaponManager.findWeapon(holder, getUniqueId());
+        int stage = MythicAwakening.getStage(stack);
+        double range = 8 + 2 * stage;
+        int duration = 60 + 20 * stage;
+        var citizens = KingdomWeaponTargets.citizens(holder, range, false);
+        citizens.forEach(citizen -> {
+            citizen.addStatusEffect(new StatusEffectInstance(StatusEffects.RESISTANCE, duration, 0));
+            if (stage >= MythicAwakening.MAX_STAGE) {
+                citizen.addStatusEffect(new StatusEffectInstance(StatusEffects.REGENERATION, 80, 0));
+            }
+        });
+        if (!stack.isEmpty() && !citizens.isEmpty()) {
+            MythicAwakening.addProgress(holder, stack, 1);
+        }
+        nextRally.put(holder, now + Math.max(100, 400 - 60 * stage));
     }
 }

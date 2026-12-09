@@ -41,7 +41,8 @@
       "com.kingdomunique.selection.GluttonyRingGameTest",
       "com.kingdomunique.effect.KingdomRelicsGameTest",
       "com.kingdomunique.war.AlliedPlayerDamageGameTest",
-      "com.kingdomunique.war.RaidSpawnGameTest"
+      "com.kingdomunique.war.RaidSpawnGameTest",
+      "com.kingdomunique.unique.MythicAwakeningGameTest"
     ]
   },
   "depends": {

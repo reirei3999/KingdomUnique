@@ -1,6 +1,7 @@
 package com.kingdomunique.item.unique;
 
 import com.kingdomunique.item.unique.UniqueWeaponManager;
+import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.SwordItem;
@@ -32,9 +33,10 @@ public final class MjolnirItem extends SwordItem implements UniqueWeapon {
                 return TypedActionResult.fail(stack);
             }
             if (user instanceof net.minecraft.server.network.ServerPlayerEntity player) {
-                UniqueWeaponManager.fireLightning(player);
+                UniqueWeaponManager.fireLightning(player, stack);
             }
-            user.getItemCooldownManager().set(this, COOLDOWN_TICKS);
+            int stage = MythicAwakening.getStage(stack);
+            user.getItemCooldownManager().set(this, COOLDOWN_TICKS - 50 * stage);
         }
         return TypedActionResult.consume(stack);
     }

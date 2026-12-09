@@ -105,6 +105,8 @@ public final class SoldierOrderGameTest {
         for (int x = 0; x <= 10; x++) {
             for (int z = 0; z <= 2; z++) {
                 context.setBlockState(x, 8, z, Blocks.STONE);
+                context.setBlockState(x, 9, z, Blocks.AIR);
+                context.setBlockState(x, 10, z, Blocks.AIR);
             }
         }
         var world = context.getWorld();

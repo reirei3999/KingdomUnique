@@ -6,6 +6,7 @@ import com.kingdomunique.effect.CurseEffects;
 import com.kingdomunique.effect.RelicEffects;
 import com.kingdomunique.item.unique.UniqueWeaponManager;
 import com.kingdomunique.item.unique.UniqueWeapons;
+import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import com.kingdomunique.registry.ContentRegistry;
 import com.kingdomunique.registry.CurseRegistry;
 import com.kingdomunique.registry.RelicRegistry;
@@ -63,9 +64,21 @@ public final class SpoilsSystem {
             return;
         }
 
-        ItemStack reward = UniqueWeaponManager.createStackForId(stolen);
+        ItemStack template = UniqueWeaponManager.createStackForId(stolen);
+        String componentId = template.isEmpty() ? null : template.get(ModDataComponents.UNIQUE_WEAPON_ID);
+        ItemStack existing = findOriginalCopy(victim, componentId);
+        ItemStack reward = existing.isEmpty() ? template : existing.copy();
+        String downgradeNote = "";
         if (!reward.isEmpty()) {
-            removeOriginalCopies(victim, reward.get(ModDataComponents.UNIQUE_WEAPON_ID));
+            if (MythicAwakening.isMythicWeapon(reward)) {
+                int oldStage = MythicAwakening.downgradeOnSteal(reward);
+                if (oldStage > 0) {
+                    int newStage = MythicAwakening.getStage(reward);
+                    String newLabel = newStage == 0 ? "未覚醒" : "覚醒" + MythicAwakening.roman(newStage);
+                    downgradeNote = "（覚醒" + MythicAwakening.roman(oldStage) + " → " + newLabel + "に低下）";
+                }
+            }
+            removeOriginalCopies(victim, componentId);
             RewardUtil.deliver(winner, reward);
         }
 
@@ -78,7 +91,29 @@ public final class SpoilsSystem {
         winner.getServer().getPlayerManager().broadcast(
                 Text.literal("§4§l【王権略奪】§r " + winner.getName().getString()
                         + " が " + victim.getName().getString() + " から《"
-                        + nameOf(stolen) + "》を奪い取った！"), false);
+                        + nameOf(stolen) + "》を奪い取った！" + downgradeNote), false);
+    }
+
+    /** 敗者の所持品または死亡時ドロップから、同じ固有IDの実体スタックを探す。 */
+    private static ItemStack findOriginalCopy(ServerPlayerEntity victim, String componentId) {
+        if (componentId == null) {
+            return ItemStack.EMPTY;
+        }
+        for (int i = 0; i < victim.getInventory().size(); i++) {
+            ItemStack stack = victim.getInventory().getStack(i);
+            if (!stack.isEmpty() && componentId.equals(stack.get(ModDataComponents.UNIQUE_WEAPON_ID))) {
+                return stack;
+            }
+        }
+        for (var entity : victim.getServerWorld().iterateEntities()) {
+            if (entity instanceof ItemEntity drop) {
+                ItemStack stack = drop.getStack();
+                if (!stack.isEmpty() && componentId.equals(stack.get(ModDataComponents.UNIQUE_WEAPON_ID))) {
+                    return stack;
+                }
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     /** 敗者の所持品と死亡時のドロップから同じ固有IDの実体を取り除く。 */

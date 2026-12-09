@@ -4,6 +4,8 @@ import com.kingdomunique.client.ui.KuTheme;
 import com.kingdomunique.item.unique.UniqueArmors;
 import com.kingdomunique.item.unique.UniqueWeaponManager;
 import com.kingdomunique.item.unique.UniqueWeapons;
+import com.kingdomunique.item.unique.awakening.MythicAwakeningRegistry;
+import com.kingdomunique.item.unique.awakening.WeaponAwakeningSpec;
 import com.kingdomunique.registry.ContentRegistry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -53,17 +55,28 @@ final class UniqueJournalCatalog {
     private static List<Entry> weapons() {
         List<Entry> entries = new ArrayList<>();
         for (String id : UniqueWeapons.ALL_IDS) {
+            WeaponAwakeningSpec spec = MythicAwakeningRegistry.getSpec(id);
+            String awakeningLine1 = "【段階覚醒 I〜III】偉業: " + spec.featSummaryJa()
+                    + "（目標: " + spec.targetForStage(1) + " / "
+                    + spec.targetForStage(2) + " / " + spec.targetForStage(3)
+                    + "）。自国鍛冶工房の鍛冶台で素材を納めて覚醒。";
+            String awakeningLine2 = "段階強化: " + spec.stageBonusSummaryJa()
+                    + "。覚醒III《" + spec.stage3AbilityNameJa() + "》: "
+                    + spec.stage3AbilityDescJa();
             if (UniqueWeapons.isKingdomWeapon(id)) {
                 String key = "item.kingdomunique." + id;
                 entries.add(new Entry(id, Text.translatable(key).getString(), "ユニーク武器",
                         UniqueWeaponManager.createStackForId(id), Section.WEAPON,
                         Text.translatable(key + ".controls").getString(),
-                        List.of(Text.translatable(key + ".effect").getString()),
+                        List.of(Text.translatable(key + ".effect").getString(), awakeningLine1, awakeningLine2),
                         Text.translatable(key + ".acquisition").getString()));
                 continue;
             }
+            List<String> effects = new ArrayList<>(weaponEffects(id));
+            effects.add(awakeningLine1);
+            effects.add(awakeningLine2);
             entries.add(new Entry(id, weaponName(id), "ユニーク武器", UniqueWeaponManager.createStackForId(id),
-                    Section.WEAPON, weaponControls(id), weaponEffects(id), weaponAcquisition(id)));
+                    Section.WEAPON, weaponControls(id), List.copyOf(effects), weaponAcquisition(id)));
         }
         return List.copyOf(entries);
     }

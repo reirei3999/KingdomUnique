@@ -1,11 +1,14 @@
 package com.kingdomunique.item.unique;
 
 import com.kingdomunique.KingdomUniqueMod;
+import com.kingdomunique.item.unique.awakening.MythicAwakening;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.entity.attribute.EntityAttributeModifier;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.effect.StatusEffects;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.TridentItem;
@@ -43,12 +46,17 @@ public final class PoseidonTridentItem extends TridentItem implements UniqueWeap
     }
 
     public void tickHolder(ServerPlayerEntity player) {
-        boolean active = !player.isSpectator() && player.isSubmergedInWater()
-                && (player.getMainHandStack().isOf(this) || player.getOffHandStack().isOf(this));
+        ItemStack held = player.getMainHandStack().isOf(this) ? player.getMainHandStack()
+                : player.getOffHandStack().isOf(this) ? player.getOffHandStack() : ItemStack.EMPTY;
+        boolean active = !player.isSpectator() && player.isSubmergedInWater() && !held.isEmpty();
+        int stage = MythicAwakening.getStage(held);
         updateModifier(player, EntityAttributes.GENERIC_WATER_MOVEMENT_EFFICIENCY, 0.5,
                 EntityAttributeModifier.Operation.ADD_VALUE, active);
-        updateModifier(player, EntityAttributes.GENERIC_ATTACK_SPEED, 0.25,
+        updateModifier(player, EntityAttributes.GENERIC_ATTACK_SPEED, 0.25 + 0.05 * stage,
                 EntityAttributeModifier.Operation.ADD_MULTIPLIED_TOTAL, active);
+        if (active && stage >= MythicAwakening.MAX_STAGE) {
+            player.addStatusEffect(new StatusEffectInstance(StatusEffects.WATER_BREATHING, 40, 0, true, false));
+        }
     }
 
     private static void updateModifier(ServerPlayerEntity player, RegistryEntry<EntityAttribute> attribute,
@@ -57,9 +65,13 @@ public final class PoseidonTridentItem extends TridentItem implements UniqueWeap
         if (instance == null) {
             return;
         }
-        if (active && !instance.hasModifier(UNDERWATER_ID)) {
-            instance.addTemporaryModifier(new EntityAttributeModifier(UNDERWATER_ID, amount, operation));
-        } else if (!active) {
+        if (active) {
+            EntityAttributeModifier existing = instance.getModifier(UNDERWATER_ID);
+            if (existing == null || Double.compare(existing.value(), amount) != 0) {
+                instance.removeModifier(UNDERWATER_ID);
+                instance.addTemporaryModifier(new EntityAttributeModifier(UNDERWATER_ID, amount, operation));
+            }
+        } else {
             instance.removeModifier(UNDERWATER_ID);
         }
     }

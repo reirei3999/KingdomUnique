@@ -102,6 +102,20 @@ public final class ModDataComponents {
             ComponentType.<Integer>builder().codec(Codec.INT).packetCodec(PacketCodecs.VAR_INT).build()
     );
 
+    /** 神話武器の覚醒段階（0 = 未覚醒、1〜3 = 覚醒I〜III）。 */
+    public static final ComponentType<Integer> AWAKENING_STAGE = Registry.register(
+            Registries.DATA_COMPONENT_TYPE,
+            Identifier.of(KingdomUniqueMod.MOD_ID, "awakening_stage"),
+            ComponentType.<Integer>builder().codec(Codec.INT).packetCodec(PacketCodecs.VAR_INT).build()
+    );
+
+    /** 神話武器の段階覚醒に向けた偉業の累計進捗。 */
+    public static final ComponentType<Integer> AWAKENING_PROGRESS = Registry.register(
+            Registries.DATA_COMPONENT_TYPE,
+            Identifier.of(KingdomUniqueMod.MOD_ID, "awakening_progress"),
+            ComponentType.<Integer>builder().codec(Codec.INT).packetCodec(PacketCodecs.VAR_INT).build()
+    );
+
     /** 神匠のボーナス抽選が未完了であることを示すフラグ（インベントリ投入後に解決する）。 */
     public static final ComponentType<Boolean> PENDING_DIVINE_BONUS = Registry.register(
             Registries.DATA_COMPONENT_TYPE,
