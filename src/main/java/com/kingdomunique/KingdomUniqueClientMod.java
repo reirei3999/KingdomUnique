@@ -3,6 +3,7 @@ package com.kingdomunique;
 import com.kingdomunique.client.BlueprintClientOverlay;
 import com.kingdomunique.client.CitizenMerchantScreen;
 import com.kingdomunique.client.KeyBindings;
+import com.kingdomunique.client.MythicWeaponTooltip;
 import com.kingdomunique.client.SelectionClient;
 import com.kingdomunique.client.SoldierEquipmentScreen;
 import com.kingdomunique.soldier.SoldierScreenHandlers;
@@ -15,6 +16,7 @@ import com.kingdomunique.component.ModDataComponents;
 import com.kingdomunique.entity.ModEntities;
 import com.kingdomunique.item.unique.UniqueWeapons;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.client.model.FabricModelPredicateProviderRegistry;
 import net.fabricmc.api.ClientModInitializer;
@@ -27,6 +29,7 @@ public class KingdomUniqueClientMod implements ClientModInitializer {
     public void onInitializeClient() {
         // カスタムコンポーネントのネットワークコーデックをクライアント側でも登録する。
         ModDataComponents.initialize();
+        ItemTooltipCallback.EVENT.register(MythicWeaponTooltip::wrap);
         // バニラの投擲姿勢でも三叉が画面内に収まる専用モデルを選ぶ。
         FabricModelPredicateProviderRegistry.register(UniqueWeapons.POSEIDON_TRIDENT,
                 Identifier.of(KingdomUniqueMod.MOD_ID, "throwing"),
