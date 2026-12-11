@@ -53,6 +53,7 @@
   "client": [
     "client.ArmorElytraRendererMixin",
     "client.ArmorVeilRendererMixin",
+    "client.DrawContextTooltipMixin",
     "client.HandledScreenTooltipMixin",
     "client.JeiTooltipMixin",
     "client.UniqueArmorTextureMixin",
