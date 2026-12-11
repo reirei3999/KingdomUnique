@@ -53,6 +53,24 @@ import java.util.List;
 import java.util.UUID;
 
 public final class VillagePlacementGameTest {
+    private static void assertStarterSearchDoesNotBlockOnUnloadedCenter(TestContext context, BlockPos center) {
+        ServerWorld world = context.getWorld();
+        var chunks = world.getChunkManager();
+        ChunkPos chunk = new ChunkPos(center);
+        var search = new StarterVillageSearch(world, List.of(center).iterator());
+        try {
+            context.assertTrue(chunks.getWorldChunk(chunk.x, chunk.z) == null,
+                    "The candidate should start without a full chunk");
+            context.assertTrue(search.advance() == StarterVillageSearch.Status.SEARCHING,
+                    "Search must yield to the server after requesting a cold candidate");
+            context.assertTrue(search.advance() == StarterVillageSearch.Status.SEARCHING
+                            && chunks.getWorldChunk(chunk.x, chunk.z) == null,
+                    "Polling in the same tick must not synchronously generate the chunk");
+        } finally {
+            search.releaseChunks();
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "citizen_death_reload")
     public void dyingCitizenReloadDoesNotLosePopulationTwice(TestContext context) {
         ServerWorld world = context.getWorld();
@@ -167,6 +185,7 @@ public final class VillagePlacementGameTest {
     public void starterPopulationSurvivesReloadAndMatchesRecruitment(TestContext context) {
         ServerWorld world = context.getWorld();
         BlockPos center = IsolatedArea.center(context, "starter_population", 159);
+        assertStarterSearchDoesNotBlockOnUnloadedCenter(context, center.east(256));
         for (int x = -48; x <= 48; x++) {
             for (int z = -48; z <= 48; z++) {
                 world.setBlockState(center.add(x, 0, z), Blocks.STONE.getDefaultState(), Block.NOTIFY_LISTENERS);
@@ -187,7 +206,7 @@ public final class VillagePlacementGameTest {
         data.put(owner, new KingdomData.KingdomInfo(center.getX(), center.getZ(), 4, 10, 0,
                 false, 0, true, 100, false, ""));
         try {
-            StarterSpawn.ensureVillage(player, world, data, data.get(owner));
+            StarterSpawn.placeVillage(player, world, data, data.get(owner), center.up());
             int actual = com.kingdomunique.kingdom.PopulationManager.countLivingCitizens(world, owner, center);
             context.assertTrue(actual == 6, "Starter village must have six citizens, got " + actual);
             context.assertTrue(data.get(owner).population() == actual,
@@ -443,7 +462,7 @@ public final class VillagePlacementGameTest {
                 false, 0, true, 100, false, "");
         data.put(owner, info);
         try {
-            StarterSpawn.ensureVillage(player, world, data, info);
+            StarterSpawn.placeVillage(player, world, data, info, center.up());
             context.assertFalse(data.get(owner).villageGenerated(),
                     "An unsuccessful starter village must not be flagged generated");
             context.assertTrue(PlayerSpawnData.getOrCreate(world).get(owner) == null,

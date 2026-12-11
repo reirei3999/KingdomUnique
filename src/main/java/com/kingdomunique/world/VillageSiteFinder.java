@@ -14,6 +14,11 @@ final class VillageSiteFinder {
     }
 
     static BlockPos suitableCenter(ServerWorld world, int x, int z) {
+        BlockPos surface = suitableSurface(world, x, z);
+        return surface != null && VillageBuilder.hasStarterPlots(world, x, z) ? surface : null;
+    }
+
+    static BlockPos suitableSurface(ServerWorld world, int x, int z) {
         BlockPos surface = VillageTerrain.plot(world, x, z, 1, 1);
         if (surface == null || surface.getY() < world.getSeaLevel()
                 || world.getBlockState(surface.down()).isOf(Blocks.MAGMA_BLOCK)) {
@@ -21,8 +26,7 @@ final class VillageSiteFinder {
         }
         var biome = world.getBiome(surface);
         if (biome.isIn(BiomeTags.IS_OCEAN) || biome.isIn(BiomeTags.IS_DEEP_OCEAN)
-                || biome.isIn(BiomeTags.IS_RIVER)
-                || !VillageBuilder.hasStarterPlots(world, x, z)) {
+                || biome.isIn(BiomeTags.IS_RIVER)) {
             return null;
         }
         return surface;
