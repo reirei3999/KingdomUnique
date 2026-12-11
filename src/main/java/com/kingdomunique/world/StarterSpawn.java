@@ -133,6 +133,10 @@ public final class StarterSpawn {
             KingdomData.KingdomInfo info = kingdomData.get(active.owner());
             if (player == null || (info != null && info.villageGenerated())) {
                 clearActive();
+            } else if (active.randomSpawn()
+                    && !needsRandomSpawn(info, PlayerSpawnData.getOrCreate(world).get(active.owner()))) {
+                clearActive();
+                enqueue(player.getUuid());
             } else {
                 StarterVillageSearch.Status status = active.search().advance();
                 if (status != StarterVillageSearch.Status.SEARCHING) {

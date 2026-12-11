@@ -266,7 +266,11 @@ public final class VillagePlacementGameTest {
         ServerWorld world = context.getWorld().getServer().getOverworld();
         UUID owner = UUID.randomUUID();
         ServerPlayerEntity player = new ServerPlayerEntity(world.getServer(), world,
-                new GameProfile(owner, "starter_state_test"), SyncedClientOptions.createDefault());
+                new GameProfile(owner, "starter_state_test"), SyncedClientOptions.createDefault()) {
+            @Override
+            public void sendMessage(Text message, boolean overlay) {
+            }
+        };
         KingdomData data = KingdomData.getOrCreate(world);
         try {
             context.assertTrue(StarterSpawn.needsRandomSpawn(data.get(owner), null),
@@ -286,6 +290,23 @@ public final class VillagePlacementGameTest {
                     "A saved starter spawn must preserve its location during recovery");
             context.assertFalse(StarterSpawn.needsRandomSpawn(null, new BlockPos(100, 64, 200)),
                     "A saved starter spawn must survive a missing kingdom record");
+
+            BlockPos spawn = world.getSpawnPos();
+            BlockPos recruitPos = spawn.east();
+            player.refreshPositionAndAngles(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, 0, 0);
+            var recruit = EntityType.VILLAGER.create(world);
+            context.assertTrue(recruit != null, "Recruit must be created");
+            recruit.refreshPositionAndAngles(recruitPos.getX() + 0.5, recruitPos.getY(),
+                    recruitPos.getZ() + 0.5, 0, 0);
+            player.getInventory().insertStack(new ItemStack(Items.EMERALD));
+            KingdomManager.enlistVillager(player, recruit, null);
+
+            var recruited = data.get(owner);
+            context.assertTrue(recruited.centerSet() && recruited.centerX() == recruitPos.getX()
+                            && recruited.centerZ() == recruitPos.getZ() && recruited.population() == 1,
+                    "A first recruit at world spawn must establish the kingdom center and population");
+            context.assertFalse(StarterSpawn.needsRandomSpawn(recruited, null),
+                    "A random starter search must no longer be eligible after recruitment");
         } finally {
             data.remove(owner);
         }
